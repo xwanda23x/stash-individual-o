@@ -1,3 +1,370 @@
+## Version 0.9.23
+
+- Clarification de l’aide du paramètre « Filtrage des marqueurs dans la fenêtre des O individuels » : les trois valeurs acceptées (`tag`, `title` et `all`) sont explicitement énumérées dès le début de la description.
+- Mise à jour de la traduction anglaise correspondante.
+
+## Version 0.9.22
+
+- Ajout du paramètre « Filtrage des marqueurs dans la fenêtre des O individuels » : `tag`, `title` ou `all`.
+- Mode par défaut `tag` : la fenêtre propose les marqueurs portant le tag configuré comme étiquette principale ou secondaire, indépendamment de leur titre natif.
+- Mode `title` : conserve le filtrage historique par correspondance exacte du titre configuré.
+- Mode `all` : affiche tous les marqueurs de la scène ; l'association se fait uniquement par sélection manuelle afin d'éviter de lier automatiquement un marqueur arbitraire au timestamp courant.
+- Les titres natifs des marqueurs ne sont jamais modifiés. Les associations existantes continuent d'utiliser l'identifiant unique du marqueur.
+- Les compteurs de marqueurs et l'association automatique par proximité respectent également le mode de filtrage sélectionné.
+
+## Version 0.9.20
+
+- Refonte du barème : suppression de tout point direct pour « O individuels TOTAL (toutes périodes) ».
+- Le compteur historique reste utilisé dans la formule de dégressivité de « Première fois sur une scène » : 10 / √(1 + O historiques / 10) points par première apparition. Plus le total historique est élevé, plus ce bonus diminue.
+- Conservation des autres coefficients validés : 20 points par O sur la période, 0,1 point par point de note Stash sur 100, 0,1 point par scène ou image distincte et 0,1 point pour le favori.
+- La formule est commune aux classements Monthly, Yearly et All Time ; le temps de visionnage reste exclu. Les calculs conservent leur précision et seul l’affichage est arrondi.
+- Dans le détail du performer, la ligne du total historique reste visible à 0 point et précise son rôle dans la dégressivité du bonus.
+
+## Version 0.9.19
+
+- Correction de l'espace vertical entre le podium et le classement dans Monthly : réduction de la hauteur réservée à la zone du podium pour retrouver un espacement comparable à Yearly et All Time.
+- L'agenda reste indépendant et ne modifie pas la position du podium lors du changement de mois.
+
+## Version 0.9.17
+
+- Suppression des intitulés redondants « Classement général des performers » et « Classement des performers » dans les vues All Time et Monthly.
+- Harmonisation de l'espacement vertical entre le podium et le classement. La vue Monthly conserve un espace indépendant pour l'agenda, sans décaler le podium lors du changement de mois.
+- Conservation de la largeur et du centrage communs du classement pour Monthly, Yearly et All Time.
+
+## Version 0.8.95
+
+- Déplacement du bouton « Actualiser les médailles des performers » sur la même ligne que les onglets Yearly et Monthly, à droite.
+- Ajout à droite de l’onglet Yearly du compteur du nombre d’O individuels pour l’année sélectionnée, sur le même modèle que le compteur Monthly.
+
+## Version 0.8.92
+
+- Remplacement des petites médailles affichées directement sur la fiche performer par une icône unique de médaille avec le nombre de distinctions.
+- Au clic, ouverture d’une fenêtre « Palmarès » reprenant le style de l’historique individuel, avec les distinctions annuelles et mensuelles séparées.
+- Affichage de chaque distinction avec sa période et son classement ; les données enregistrées et le calcul des podiums restent inchangés.
+
+## Version 0.8.91
+
+- Affichage des médailles sur deux lignes sur la fiche performer : distinctions Yearly en haut et Monthly en dessous.
+- Augmentation de la taille des médailles pour améliorer leur lisibilité, tout en conservant leur position à droite du compteur d’O individuels.
+
+## Version 0.8.90
+
+- Déplacement des médailles sur la fiche performer : elles s’affichent désormais à droite du compteur d’O individuels.
+- Suppression du curseur « aide » en forme de point d’interrogation au survol des médailles ; les infobulles descriptives restent disponibles.
+
+## Version 0.8.89
+
+- Correctif de stabilité des fiches performers : le rendu des médailles est désormais idempotent et ne réécrit plus le titre à chaque passage de l’observateur DOM, ce qui évite une boucle de mutations pouvant bloquer l’interface. Les distinctions ne sont reconstruites que si elles changent.
+
+## Version 0.8.88
+
+- Correctif de l’actualisation des médailles : suppression d’un retour vers une variable inexistante après la sauvegarde et sa vérification.
+
+## Version 0.8.87
+
+- Correctif de fiabilité de la sauvegarde des médailles : lecture de la configuration compatible avec les deux formes d’identifiant exposées par Stash et vérification des distinctions sans dépendre de l’ordre des propriétés JSON.
+
+## Version 0.8.86
+
+- Ajout des distinctions persistantes Yearly et Monthly pour les trois premières places (or, argent, bronze).
+- Ajout d’une actualisation manuelle depuis Historique des O individuels : les podiums de toutes les années et de tous les mois présents dans l’historique sont recalculés puis enregistrés dans la configuration serveur du plugin.
+- Affichage des médailles sur les fiches performers, sans recalcul des classements ni requête d’historique à chaque ouverture ; les distinctions sont chargées depuis le cache du plugin.
+- Une actualisation reconstruit intégralement le registre : les distinctions qui ne sont plus méritées sont retirées.
+
+## Version 0.8.85
+
+- Monthly : déplacement du compteur « O individuels » sur la ligne des sélecteurs du mois et de l’année, à droite.
+- Interface : liseré de l’onglet actif passé au vert, assorti au vert de l’agenda.
+
+## Version 0.8.84
+
+- Monthly : remplace le sélecteur natif de date par deux listes déroulantes distinctes pour choisir le mois et l’année, sur le même principe visuel que Yearly. Les flèches de navigation entre les mois restent disponibles.
+
+## Version 0.8.83
+
+- Monthly : contraste renforcé entre les jours selon le nombre d’O individuels (1, 2, 3–4 et 5+).
+- Monthly : ajout de flèches de navigation de part et d’autre des jours pour passer au mois précédent ou suivant, avec gestion automatique du changement d’année.
+
+## Version 0.8.82
+
+- Correctif visuel du podium : suppression de l’ombre extérieure qui donnait au portrait central doré l’apparence de deux liserés. Le contour doré simple est conservé.
+
+## Version 0.8.81
+
+- Correctif du portrait central du podium : le conteneur et l’image utilisent désormais les mêmes dimensions, évitant que la marche ne recouvre le bas du portrait.
+- Le portrait de la première place est agrandi par rapport aux deux autres, avec adaptation sur mobile.
+
+## Version 0.8.80
+
+- Correctif du podium Yearly/Monthly : le nom du performer est désormais placé sous la marche, et non entre le portrait et la marche.
+- Les marches occupent toute la largeur de leur colonne et sont rapprochées jusqu’à se toucher, sans grand espace horizontal.
+- Les portraits, liserés et médailles sont conservés.
+
+## Version 0.8.79
+
+- Podium : portraits agrandis pour mieux mettre en valeur les performers.
+- Podium : nom rapproché de la marche correspondante.
+- Podium : score intégré dans la marche, sous le chiffre du classement.
+- Podium : espacement horizontal entre les trois marches fortement réduit.
+
+## Version 0.8.78
+
+- Podium : alignement des trois bases sur une même ligne.
+- Podium : suppression du caractère « # » et stylisation des chiffres de rang.
+- Podium : portraits rectangulaires au format portrait, avec conservation des bordures métalliques et des médailles.
+
+## Version 0.8.77
+
+- Monthly : recentrage de l’ensemble agenda + podium dans la page.
+- Monthly : cases du calendrier rendues carrées, avec adaptation sur les écrans plus étroits.
+
+## Version 0.8.76
+
+- Vue Monthly : agenda resserré en largeur pour une présentation plus proche du carré.
+- Podium rapproché de l’agenda et aligné vers la gauche de sa colonne afin de supprimer l’espace vide excessif au milieu.
+- Le classement complet reste affiché sous les deux éléments ; la disposition mobile conserve l’empilement vertical.
+
+## Version 0.8.75
+
+- Vue Monthly réorganisée : calendrier et podium affichés côte à côte sur grand écran, classement complet en dessous.
+- Les jours comportant des O individuels affichent l’icône Individual O avec le nombre d’entrées.
+- Les jours avec des entrées sont cliquables et ouvrent une fenêtre listant l’historique du jour (scènes et images, miniatures, titres, performeurs et dates).
+
+## Version 0.8.74
+
+- Vue Monthly : suppression du libellé de mois et d’année affiché à droite du nombre d’O individuels. Le sélecteur de période à gauche reste le seul affichage de la période.
+
+## Version 0.8.73
+
+- Interface : suppression des titres de section « Yearly » et « Monthly » sous les onglets. Les filtres de période restent disponibles.
+
+## Version 0.8.72
+
+- Suppression du dernier texte descriptif dans la vue des statistiques Yearly / Monthly : les deux vues ne comportent plus de description.
+
+## Version 0.8.71
+
+- Interface : renommage des onglets et titres « Yearly » et « Monthly » ; suppression des descriptions sous les titres.
+
+## Version 0.8.70
+
+- Interface : suppression des cadres des statistiques de la fiche performer. Les trois statistiques (O individuels, scènes et images) sont conservées et présentées sans tuiles, alignées et centrées.
+
+## Version 0.8.69
+
+- Suppression de la tuile « Mois actifs » dans la fiche détaillée du performer.
+- Suppression du paragraphe explicatif du calcul des points.
+- Suppression du compteur « 1 O » à droite des entrées de l’historique des O individuels dans la fiche détaillée. Les entrées et les données restent inchangées.
+
+## Version 0.8.68
+
+- Harmonisation visuelle du bouton de fermeture de la fiche performer : bouton rectangulaire arrondi, relief, dégradé et effets au survol assortis aux flèches de navigation. Il reste placé dans l’angle supérieur droit de la fenêtre.
+
+## Version 0.8.67
+
+- Navigation des fiches statistiques déplacée hors du conteneur défilant : les flèches restent fixes à l’écran pendant le défilement. Fenêtre élargie pour dégager les commandes sur les côtés, avec adaptation aux petits écrans.
+
+## Version 0.8.66
+
+- Amélioration visuelle de la navigation entre performers dans la fenêtre de statistiques : flèches positionnées sur les bords gauche et droit de la fenêtre, boutons arrondis et chevrons agrandis.
+
+## Version 0.8.65
+
+- Ajout de boutons fléchés dans la fiche détaillée des performers pour naviguer vers le performer précédent ou suivant dans le classement actif.
+
+## Version 0.8.64
+
+- Simplification de l’affichage du classement : le podium et la liste affichent désormais uniquement le score en points, sans le nombre d’O sur la période ni le total historique. Les détails restent disponibles dans la fenêtre du performer.
+
+## Version 0.8.63
+
+- Le bonus « Première fois sur une scène » est désormais pondéré en fonction du nombre total d’O individuels du performer : il reste plus élevé pour un performer ayant peu d’O au total et diminue progressivement avec son historique.
+- La note du performer ne rapporte plus aucun point lorsqu’elle est absente ; aucune note neutre n’est appliquée.
+
+## Version 0.8.62
+
+- Simplification du barème des statistiques : chaque O individuel sur la période rapporte désormais un coefficient fixe de 20 points.
+- Le bonus « Première fois sur une scène » passe de 1 à 10 points par scène concernée.
+- Les autres coefficients secondaires sont conservés : 0,1 point par O individuel total, 0,1 point par point de note Stash sur 100, 0,1 point par scène distincte et 0,1 point pour le favori.
+- Le poids du critère principal n’est plus recalculé dynamiquement ; l’explication affichée dans le détail du performer est mise à jour.
+
+## Version 0.8.61
+
+- Rééquilibrage du classement des statistiques : les O individuels sur la période restent le critère principal et conservent une priorité mathématique garantie.
+- Renforcement des critères secondaires majeurs : première fois sur une scène (1 point par scène concernée), O individuels TOTAL (0,1 point par O historique) et note du performer (0,1 point par point sur 100).
+- Réduction des critères secondaires mineurs : scènes distinctes (0,1 point par scène) et favori (0,1 point).
+- Mise à jour de l’explication du calcul affichée dans la fenêtre de détail du performer.
+
+## Version 0.8.60
+
+- Ajustement du bonus de première fois sur une scène : 0,05 point par scène concernée, au même niveau unitaire que le critère O individuels TOTAL (toutes périodes).
+- Le critère reste secondaire ; le nombre d'O individuels sur la période conserve sa nette priorité.
+
+## Version 0.8.59
+
+- Renforcement du critère principal : le score des O individuels sur la période est désormais calculé avec un poids égal à deux fois le plafond des critères secondaires, plus une marge, afin qu’il domine nettement le classement.
+- Nouveau critère secondaire : bonus de 1 point pour le premier O jamais enregistré sur une scène. Les O ultérieurs sur cette scène ne rapportent pas ce bonus, même s’ils sont enregistrés dans une autre période.
+- Les coefficients des critères secondaires existants sont conservés.
+
+## Version 0.8.58
+
+- Rééquilibrage du score : le nombre d’O individuels sur la période reste le critère principal et domine nettement le classement.
+- Réduction des critères secondaires : 0,05 point par O individuel total toutes périodes confondues, 0,5 point par point de note sur 10 et 0,5 point par scène distincte.
+- Le bonus favori reste fixé à 0,1 point. Le calcul du poids du critère principal garantit qu’un O supplémentaire sur la période reste prioritaire.
+
+## Version 0.8.57
+
+- Statistiques : poids de la note du performer Stash réduit de moitié dans le calcul du score.
+- Suppression complète de la ligne « Temps de visionnage (informatif) » dans le détail du score du performer. Le watch time n’est plus calculé ni affiché dans cette fiche.
+
+## Version 0.8.56
+
+- Statistiques : le nombre d’O individuels sur la période sélectionnée reste le critère principal du classement.
+- Ajout d’un compteur « O individuels TOTAL » calculé sur tout l’historique, toutes périodes, scènes et images confondues.
+- Le total historique ajoute un bonus léger de 0,1 point par O. Ce bonus départage les égalités sans pouvoir dépasser le critère principal de la période.
+- Affichage du total historique dans le classement, le podium et le détail du score du performer.
+
+## Version 0.8.54
+
+- Statistiques : le score global intègre désormais la note du performer Stash (sur 10, stockée sur 100) en complément du nombre d’O individuels.
+- Hiérarchie du classement : nombre d’O individuels, note du performer, scènes distinctes, puis bonus favori.
+- Le détail du score affiche séparément les points liés au volume d’O et à la note du performer. La moyenne des notes des scènes n’est plus utilisée comme note de classement.
+- Un performer sans note Stash reçoit une valeur neutre de 6/10. Le watch time reste informatif et hors score.
+
+## Version 0.8.53
+
+- Refonte du score des statistiques : le temps de visionnage ne rapporte plus aucun point et n’influence plus le classement. Il reste visible dans la fiche performer à titre informatif.
+- Nouveau classement hiérarchique identique pour les vues annuelle et mensuelle : nombre d’O individuels, nombre de scènes distinctes, note moyenne, puis statut favori. Les poids sont calculés pour garantir qu’un critère secondaire ne dépasse jamais le précédent.
+- Suppression de l’estimation de points par événement, qui reposait en partie sur le watch time.
+
+## Version 0.8.52
+
+- Amélioration visuelle du podium des statistiques : portraits agrandis, podium resserré, marches plus hautes et couleurs plus vives, dans l’esprit de Stash+.
+
+## Version 0.8.51
+
+- Classements des statistiques : affichage initial limité aux 10 premiers performers, avec un bouton « Afficher les X performers » pour déplier la liste complète, puis possibilité de la réduire.
+- Le comportement est identique dans « Performer of the Year » et « Monthly Breakdown » ; le podium reste visible indépendamment de la longueur du classement.
+
+## Version 0.8.50
+
+- Statistiques : remplacement du classement au simple nombre de O par le système de score pondéré de Stash+ (volume, qualité des scènes, temps de visionnage pondéré et bonus favori).
+- Adaptation aux O individuels : chaque attribution individuelle compte pour le performer explicitement sélectionné ; les O sur images contribuent au volume sans inventer de note ni de durée de visionnage.
+- Détail performer : ajout de la décomposition du score et d’une estimation des points par événement, sur le modèle de la fenêtre Stash+.
+
+## Version 0.8.49
+
+- Ajout des portraits des performers dans le podium et le classement des statistiques.
+- Le clic sur un performer ouvre désormais une fenêtre de détails au lieu de rediriger vers sa fiche.
+- La fenêtre présente le total d’O individuels attribués au performer, le nombre de scènes et d’images concernées, les mois actifs et la liste chronologique de ses entrées Individual O.
+- Les entrées affichées sont filtrées exclusivement par `performer_ids`; chaque ligne correspond à une attribution pour ce performer. Aucun score ni compteur O natif Stash n’est utilisé.
+
+## Version 0.8.48
+
+- Ajout d’un onglet « Statistiques » dans l’historique global des O individuels, avec deux vues inspirées de Stash+ : « Performer of the Year » et « Monthly Breakdown ».
+- Les classements et répartitions utilisent exclusivement les entrées Individual O des scènes et des images, jamais les compteurs ou historiques O natifs de Stash.
+- Chaque entrée est comptée une fois pour chacun des performers explicitement sélectionnés dans son champ `performer_ids`. Une même entrée reste comptée une seule fois dans le total des O.
+- Le classement annuel propose un podium et un classement complet ; la vue mensuelle propose un calendrier quotidien et le classement du mois sélectionné.
+
+## Version 0.8.47\n\n- Aperçu des marqueurs en 16:9, avec affichage intégral (`object-fit: contain`) pour éviter toute découpe latérale. Les autres ratios sont affichés avec des bandes noires.\n- Largeur minimale des cartes portée à 280 px et largeur par défaut à 320 px ; plage du réglage étendue à 280–560 px pour obtenir une grille moins dense.\n\n## Version 0.8.46
+
+- Ajustement des vignettes de l’historique : la zone d’aperçu adopte un ratio 3:2 afin d’afficher intégralement les marqueurs 1080x720 sans recadrage. La zone de texte est compactée et conserve une hauteur uniforme. L’onglet Images garde son affichage intégral.
+
+## Version 0.8.45
+
+- Correctif d’affichage : rétablit l’heure d’enregistrement de l’O individuel à côté de la date dans les vignettes des onglets Scènes et Images. La position du marqueur vidéo n’est pas affichée à cet endroit.
+
+## Version 0.8.44
+
+- Mise en ligne unique de la barre supérieure de l’historique : compteur à gauche, pagination centrée indépendamment, réglages à droite. Espacement vertical réduit au-dessus des vignettes.
+
+## Version 0.8.43
+
+- Ajustement de la couleur de fond des champs de recherche et du sélecteur « Résultats par page » : ils utilisent désormais exactement la même teinte bleu-gris que les boutons de pagination (`#2f424e`), y compris lorsqu’ils sont actifs.
+
+## Version 0.8.42
+
+- Harmonisation complète du panneau de recherche : son fond devient transparent pour reprendre exactement le fond de la page, les champs Performeur, Scène, dates et sélecteurs adoptent le thème sombre, et les bordures claires sont supprimées. Le focus conserve un contour bleu discret.
+
+## Version 0.8.41
+
+- Harmonisation visuelle des listes déroulantes de l’encart de recherche avec le thème sombre de Stash : fond bleu-gris, texte clair, bordure discrète et sélection bleue. La règle cible les filtres Année, Mois, Ordre et le sélecteur Résultats par page.
+
+## Version 0.8.40
+
+- Correctif ciblé sur l’onglet Images : les aperçus affichent désormais l’image entière avec `object-fit: contain` et un fond noir dans les espaces libres. L’onglet Scènes conserve le recadrage `cover` de la version 0.8.38.
+
+## Version 0.8.38
+
+- Uniformisation des vignettes de l’historique : hauteur identique pour toutes les cartes et zone d’aperçu fixe. Les images et vidéos de marqueurs sont recadrées avec `object-fit: cover`, sans déformation, indépendamment de leur ratio d’origine. Les textes longs sont limités pour préserver la hauteur commune.
+
+## Version 0.8.37
+
+- Correctif graphique : la pagination supérieure est centrée indépendamment des contrôles « Résultats par page » et « Taille des marqueurs », qui restent alignés à droite. La pagination inférieure conserve son centrage.
+
+## Version 0.8.36
+
+- Correctif de pagination : la fenêtre de saisie du numéro de page est positionnée en superposition sous le sélecteur, sans modifier la hauteur de la pagination ni décaler les vignettes. Elle se ferme désormais au clic extérieur ou avec Échap.
+
+## Version 0.8.35
+
+- Pagination de l’historique rapprochée du composant natif Stash : boutons première/précédente/suivante/dernière page, sélecteur déroulant des pages et saisie directe d’un numéro.
+
+## 0.8.33
+
+- Correctif graphique : force l’alignement à gauche du nom du performeur, de la date et du titre dans les cartes de résultats de l’historique global, sans affecter les autres pages.
+
+## Version 0.8.32
+
+- Correctif graphique : alignement systématique à gauche du nom du performeur, de la date et du titre dans les vignettes de l’historique global.
+
+## Version 0.8.31
+
+- Réorganisation des vignettes de l’historique : nom du performeur plus grand, date affichée en dessous, puis titre de la scène ou de l’image.
+- Correction du débordement des titres : affichage sur deux lignes maximum avec troncature, sans élargir la vignette.
+
+## Version 0.8.30
+
+- Amélioration des cartes de l’historique : titres de scènes limités à trois lignes avec troncature, suppression de l’étiquette de marqueur et du timecode vidéo, affichage de la date seule avec une meilleure visibilité.
+
+## Version 0.8.29
+
+- Historique : le titre des scènes reste cliquable mais s’affiche en blanc. Les noms des performeurs deviennent des liens vers leurs fiches Stash.
+
+## Version 0.8.28
+
+- Ajustement graphique : le fond des cartes de résultats de l’historique des O individuels utilise désormais la même teinte que le panneau de recherche.
+
+## Version 0.8.27
+
+- Correctif de placement : déplacement du bouton « Actualiser » dans la dernière case du panneau de filtres de la page native « Historique O individuel », à côté de « Réinitialiser ». Suppression de son ancien emplacement au-dessus des onglets.
+
+## Version 0.8.26
+
+- Déplacement du bouton « Actualiser » dans le panneau de recherche, à côté de « Réinitialiser ». Son fonctionnement reste inchangé.
+
+## Version 0.8.25
+
+- Interface : suppression du titre « Historique des O individuels » et du texte descriptif en haut de la page d’historique. Le bouton « Actualiser » reste disponible.
+
+## Version 0.8.24
+
+- Correctif de l’intégration Advanced Marker Studio 0.6.16 : les associations de performeurs sont écrites dans `configuration.plugins.advanced-marker-studio.markerMeta`, qui est le stockage réellement utilisé par AMS.
+- L’intégration ne s’exécute que si la configuration du plugin AMS existe déjà. Sans AMS, Individual O n’effectue aucune écriture de configuration AMS et continue normalement.
+- Les paramètres AMS existants et les associations déjà présentes sont préservés.
+- L’échec éventuel de l’intégration reste non bloquant pour l’enregistrement de l’O individuel.
+
+## Version 0.8.23
+
+- Lorsqu’un O individuel crée automatiquement un nouveau marqueur, les performeurs sélectionnés sont également ajoutés aux métadonnées de performeurs d’Advanced Marker Studio.
+- Intégration facultative et sans dépendance : Individual O fonctionne de manière identique si Advanced Marker Studio n’est pas installé.
+- L’association est non bloquante, préserve les métadonnées AMS existantes et ne modifie pas le marqueur natif Stash.
+- Les marqueurs déjà existants sélectionnés manuellement ne sont pas modifiés.
+
+## Version 0.8.22
+
+- Correctif de fiabilité : une erreur temporaire lors du chargement d’une image indexée ne supprime plus son identifiant de l’index. Seule une mise à jour fondée sur un état effectivement lu peut modifier cet index.
+
 ## 0.8.16
 
 - Suppression de la reconstruction automatique de l’index des images à l’ouverture de l’historique.
@@ -389,3 +756,119 @@ Version 0.7.107: reduces the weight of individual O counter numerals to match th
 
 - Protège `individual_o_history_v1` lors des modifications d'une scène depuis l'interface Stash : avant une mutation `sceneUpdate` qui transmet `custom_fields`, le plugin relit la valeur persistée et la réinjecte dans `full` ou `partial` afin qu'un état React obsolète ne puisse pas écraser l'historique.
 - Si la lecture de protection échoue, la modification de scène est bloquée avec un message explicite plutôt que de risquer la perte des historiques.
+
+
+## Version 0.8.94
+- Added performer reassignment when editing an existing Individual O entry from a scene or image.
+- Performer counters and history caches are refreshed for both the previous and newly selected performers after saving.
+
+
+## Version 0.8.95
+- The “Performeurs concernés” KPI on the global Individual O history statistics page is now clickable.
+- Opens a dedicated performer directory sorted by current Stash rating (highest first), with exact /5 rating and five-star visualization.
+- The list initially renders 30 performers and appends another 30 as the user scrolls near the bottom.
+- Each performer row links directly to the Stash performer page.
+
+
+## Version 0.8.96
+- Removed the “Voir la liste” hint from the clickable “Performeurs concernés” KPI.
+- Simplified the concerned-performers modal footer to show only the progressive count (for example, 30 / 720).
+
+
+## Version 0.8.97
+- Removed the podium performer-name underline hover effect.
+- Added a subtle scale-up hover/focus effect to the full clickable podium item (performer thumbnail and podium block together).
+- Reduced spacing between the three podium items to 5px.
+
+
+## Version 0.8.98
+- Fixed the first-place podium hover transform so the gold podium scales while preserving its raised position.
+- Increased the visible spacing between podiums: 12px flex gap plus 5px inset on each colored podium block.
+
+
+## Version 0.8.99
+- Adjusted podium spacing to a small 8px flex gap.
+- Added a 4px inset on both sides of each colored podium block, ensuring a visible narrow separation even if Stash global button/layout styles override flex gaps.
+
+
+## Version 0.9.00
+- Preserved the narrow visual gap between podium blocks while rounding the clipping inset, restoring the upper-left and upper-right rounded corners.
+
+
+## Version 0.9.01
+- Corrected the distinct-entity score in performer statistics: each distinct scene and each distinct image now contributes 0.1 point.
+- Image counting is deduplicated by image ID, so multiple individual O entries on the same image do not inflate the distinct-image count.
+- The “Scènes distinctes” row continues to display scenes and images separately, while its points total includes both.
+- The ranking tie-breaker now considers the combined number of distinct scenes and images.
+
+
+## Version 0.9.02
+- Made all four statistics KPI cards clickable. The total opens the complete individual O history; the scene and image cards open their respective filtered histories; the performer card retains its Stash-rating-sorted directory.
+- History dialogs are sorted newest-first, show the scene/image thumbnail, title, timestamp, and associated performer names, and load 30 additional entries as the user scrolls.
+- Renamed the “Statistiques” tab to “Palmarès”.
+
+
+## Version 0.9.03
+- Restyled the main Scènes / Images / Palmarès navigation to match the Yearly / Monthly underline tabs, removing the boxed Bootstrap hover/active appearance.
+- Added compact icons: 🎬 Scènes, 🖼️ Images, 🏆 Palmarès.
+
+
+## Version 0.9.04
+- Changed the Yearly tab icon to a medal (🏅).
+- Fixed dynamic marker/video previews freezing when returning from Palmarès to Scènes: the preview activation observer now reinitializes when the active tab changes, even when the displayed page entries are unchanged.
+
+
+## Version 0.9.05
+- Added an All Time ranking tab aggregating every Individual O entry across all years and months, with a total O count, podium, and expandable performer ranking.
+- Performer detail/history navigation follows the selected scope, so opening a performer from All Time shows their full Individual O history and adjacent performers in the All Time ranking.
+- Added a silver/blue medal icon with a subtle animated sparkle for All Time.
+
+
+## Version 0.9.06
+- Replaced the All Time emoji medal with a custom CSS-drawn silver/ice-blue medal, including ribbon tails, a metallic circular center, and a subtle animated sparkle.
+
+
+## Version 0.9.07
+- All Time now uses the same medal glyph as Yearly, recolored with a static silver/ice-blue metallic finish and a fixed sparkle. Removed all animation from the All Time icon.
+
+
+## Version 0.9.08
+- Reordered the ranking tabs to Monthly, Yearly, All Time.
+- Monthly is now selected by default when opening the Palmarès page.
+
+
+## Version 0.9.09
+- Widened the Palmarès ranking and podium to use more of the available page width.
+- Increased podium portrait sizes and ranking row/avatar sizes, with responsive sizing on narrow screens.
+- Added each performer's Individual O count after their points total in the ranking.
+
+
+## Version 0.9.10
+- Reduced the overall podium width to 840px and capped each podium block at 270px.
+- Tightened the gap between the gold, silver, and bronze podiums to 8px (4px on narrow screens).
+- Kept the enlarged performer portraits and the wider ranking list unchanged.
+
+
+## Version 0.9.11
+- Centered the Monthly calendar-plus-podium overview in the same 1,220px container as the ranking below.
+- Kept the calendar and podium side by side on wide screens, with responsive stacking on narrower screens.
+- Centered the podium within its grid column without changing its portrait or podium-block sizing.
+
+
+## Version 0.9.12
+- Moved the Monthly calendar into its own full-width section directly below the month/year selectors.
+- Placed the Monthly podium below the calendar, no longer beside it.
+- The podium and ranking now use the same centered layout as Yearly and All Time.
+
+
+## Version 0.9.15
+- Left-aligned the Monthly calendar directly below the month/year selectors.
+- Kept the calendar at its intended compact width instead of centering it in the page.
+- Explicitly centered the Monthly podium and ranking independently, matching the Yearly and All Time layout.
+
+
+## Version 0.9.16
+
+- Monthly: séparation structurelle de l’agenda et du podium. Le calendrier reste ancré sous les sélecteurs de dates, tandis que le podium est centré indépendamment à une position verticale fixe.
+- Le changement de mois ne déplace plus le podium sur desktop ; le calendrier conserve une grille de six semaines. Sur les écrans plus étroits, les deux blocs repassent en disposition verticale adaptée.
+- Les vues Yearly et All Time, les calculs de points et le classement ne sont pas modifiés.

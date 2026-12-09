@@ -1,6 +1,6 @@
 name: Individual O
 description: Enregistre les O individuels et synchronise la création automatique des O classiques natifs Stash.
-version: "0.8.17"
+version: "0.9.23"
 ui:
   javascript:
     - individual-o.js
@@ -39,9 +39,13 @@ settings:
     displayName: Proposer la création automatique d’un marqueur
     description: "Lorsqu’aucun marqueur correspondant n’est sélectionné, propose de créer un marqueur et l’associer à l’O individuel. Désactivé par défaut : enregistre l’O sans marqueur, sans afficher la proposition."
     type: BOOLEAN
+  markerSelectionMode:
+    displayName: Filtrage des marqueurs dans la fenêtre des O individuels
+    description: "Saisis l’une de ces valeurs (en minuscules) : tag, title ou all. tag (par défaut) affiche uniquement les marqueurs portant le tag principal ou secondaire configuré ci-dessous ; title affiche uniquement les marqueurs dont le titre correspond au « Titre du marqueur créé automatiquement » (sans tenir compte des majuscules/minuscules) ; all affiche tous les marqueurs de la scène, quels que soient leur titre et leurs tags. En mode all, aucun marqueur n’est associé automatiquement : tu dois le sélectionner manuellement dans la fenêtre des O individuels."
+    type: STRING
   newMarkerTitle:
     displayName: Titre du marqueur créé automatiquement
-    description: "Titre attribué au marqueur créé automatiquement. Ce même titre sert automatiquement à rechercher et afficher les marqueurs existants. Obligatoire : aucun titre prérempli."
+    description: "Titre attribué uniquement aux marqueurs créés automatiquement. Le titre n'est plus utilisé comme identifiant obligatoire lorsque le filtrage par tag ou tous les marqueurs est sélectionné."
     type: STRING
   newMarkerPrimaryTag:
     displayName: Étiquette principale du marqueur créé

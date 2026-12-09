@@ -227,10 +227,11 @@
 .io-global-filters label { display:flex; flex-direction:column; gap:6px; font-size:12px; color:var(--bs-secondary-color,#aeb5bd); }
 .io-global-filters input,.io-global-filters select { width:100%; min-height:36px; padding:6px 9px; border:1px solid var(--bs-border-color,#48515b); border-radius:5px; background:var(--bs-body-bg,#17191d); color:inherit; }
 .io-global-filters button,.io-global-actions button,.io-global-refresh { border:1px solid var(--bs-border-color,#48515b); border-radius:5px; padding:7px 11px; background:transparent; color:inherit; cursor:pointer; }
-.io-global-filters .io-global-reset { align-self:end; min-height:36px; }
+.io-global-filter-actions { display:flex; align-items:end; gap:8px; }
+.io-global-filter-actions button { flex:1; min-height:36px; }
 .io-global-summary { display:flex; align-items:center; gap:14px; padding:16px 2px; color:var(--bs-secondary-color,#aeb5bd); font-size:13px; }
 .io-global-summary strong { color:var(--bs-body-color,#f1f3f5); }
-.io-global-summary .io-global-refresh { margin-left:auto; }
+
 .io-global-results { border-top:1px solid var(--bs-border-color,#3a414a); }
 .io-global-row { display:grid; grid-template-columns:170px minmax(0,1fr) auto; gap:20px; align-items:center; padding:15px 10px; border-bottom:1px solid var(--bs-border-color,#343a42); }
 .io-global-date { font-size:13px; font-weight:600; white-space:nowrap; }
@@ -264,8 +265,8 @@
   display:grid; grid-template-columns:repeat(4,minmax(150px,1fr)); gap:1rem;
 }
 .io-native-page .io-native-filter { margin:0; min-width:0; }
-.io-native-page .io-native-reset-wrap { display:flex; align-items:end; }
-.io-native-page .io-native-reset-wrap .btn { width:100%; }
+.io-native-page .io-native-reset-wrap { display:flex; align-items:end; gap:.5rem; }
+.io-native-page .io-native-reset-wrap .btn { width:100%; flex:1 1 0; white-space:nowrap; }
 .io-native-count { font-size:.9rem; color:var(--bs-secondary-color, #999); }
 .io-native-results { display:flex; flex-direction:column; }
 .io-native-result {
@@ -556,17 +557,26 @@
 .io-native-result {
   display:flex; flex-direction:column; min-width:0; overflow:hidden;
   padding:0; border:1px solid var(--bs-border-color,rgba(128,128,128,.25));
-  border-radius:5px; background:var(--bs-card-bg,var(--bs-tertiary-bg,#303943));
+  border-radius:5px; background:#30404d;
 }
 .io-native-thumb-link {
   display:block; width:100%; aspect-ratio:16/9; height:auto; flex:0 0 auto;
   overflow:hidden; border-radius:0; background:rgba(128,128,128,.13);
 }
 .io-native-thumb { width:100%; height:100%; object-fit:cover; display:block; }
-.io-native-result-content { display:flex; flex-direction:column; gap:5px; padding:10px 11px 6px; flex:1; }
-.io-native-result-performers { font-size:1rem; line-height:1.25; }
-.io-native-scene-link { white-space:normal; overflow-wrap:anywhere; line-height:1.3; }
-.io-native-result-meta { margin-top:3px; }
+.io-native-result-content { display:flex; flex-direction:column; align-items:flex-start; gap:5px; padding:10px 11px 9px; flex:1; min-width:0; }
+.io-native-result-content, .io-native-result-content > * { text-align:left !important; }
+.io-native-result-performers { font-size:1.1rem; line-height:1.3; font-weight:700; min-width:0; max-width:100%; overflow-wrap:anywhere; }
+.io-native-scene-link {
+  display:-webkit-box; width:100%; max-width:100%; min-width:0;
+  -webkit-box-orient:vertical; -webkit-line-clamp:2;
+  overflow:hidden; overflow-wrap:anywhere; line-height:1.3;
+  white-space:normal; text-overflow:ellipsis;
+}
+.io-native-result-meta {
+  margin:0; font-size:.9rem; line-height:1.35; font-weight:600;
+  color:var(--bs-body-color,#f1f3f5); opacity:1;
+}
 .io-native-actions { display:flex; justify-content:flex-end; gap:6px; padding:0 10px 10px; margin-top:auto; }
 .io-native-pagination {
   display:flex; justify-content:center; align-items:center; gap:7px; padding:20px 0 8px;
@@ -810,4 +820,1695 @@
 }
 @media(max-width:520px) {
   .individual-o-history-thumb-link { flex-basis:84px; width:84px; }
+}
+
+
+/* Individual O 0.8.29 — navigation links in history cards */
+.io-native-scene-link,
+.io-native-scene-link:visited,
+.io-native-scene-link:hover,
+.io-native-scene-link:focus,
+.io-native-performer-link,
+.io-native-performer-link:visited,
+.io-native-performer-link:hover,
+.io-native-performer-link:focus {
+  color: #fff !important;
+}
+.io-native-performer-link { text-decoration: none; }
+.io-native-performer-link:hover,
+.io-native-performer-link:focus,
+.io-native-scene-link:hover,
+.io-native-scene-link:focus { text-decoration: underline; }
+
+/* 0.8.33 — force left alignment in native global-history result cards.
+   Stash/Bootstrap may apply centered text styles to nested card content;
+   scope this override to the Individual O history results only. */
+.io-native-page .io-native-results .io-native-result .io-native-result-content {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+  text-align: left !important;
+}
+.io-native-page .io-native-results .io-native-result .io-native-result-content > *,
+.io-native-page .io-native-results .io-native-result .io-native-result-content .io-native-result-performers,
+.io-native-page .io-native-results .io-native-result .io-native-result-content .io-native-result-meta,
+.io-native-page .io-native-results .io-native-result .io-native-result-content .io-native-scene-link {
+  align-self: flex-start !important;
+  text-align: left !important;
+  margin-left: 0 !important;
+  margin-right: auto !important;
+}
+
+
+/* 0.8.34 — inline React styles are the source of truth for result-card alignment. */
+.io-native-page .io-native-results .io-native-result,
+.io-native-page .io-native-results .io-native-result-content { text-align: left !important; }
+
+
+/* 0.8.35 — pagination de l'historique alignée sur le composant natif Stash */
+.io-native-pagination {
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  padding:20px 0 8px;
+  white-space:nowrap;
+}
+.io-native-pagination .btn-group.pagination {
+  display:inline-flex;
+  align-items:stretch;
+  position:relative;
+}
+.io-native-pagination .page-count { min-width:92px; }
+.io-native-page-dropdown { position:relative; display:flex; }
+.io-native-pagination .page-count-dropdown { min-width:38px; padding-left:10px; padding-right:10px; }
+.io-native-page-chevron { display:inline-block; font-size:.8rem; line-height:1; }
+.io-native-page-menu {
+  display:block; position:absolute; top:100%; left:0; z-index:1080;
+  min-width:100%; max-height:300px; overflow-y:auto; margin-top:2px; padding:4px 0;
+  background:var(--bs-dropdown-bg,#30404d);
+  border:1px solid var(--bs-dropdown-border-color,rgba(0,0,0,.15));
+  border-radius:var(--bs-dropdown-border-radius,.375rem);
+  box-shadow:var(--bs-dropdown-box-shadow,0 .5rem 1rem rgba(0,0,0,.15));
+}
+.io-native-page-menu .dropdown-item {
+  display:block; width:100%; padding:4px 16px; clear:both;
+  color:var(--bs-dropdown-link-color,#f8f9fa); text-align:inherit;
+  white-space:nowrap; background:transparent; border:0;
+}
+.io-native-page-menu .dropdown-item:hover,
+.io-native-page-menu .dropdown-item:focus {
+  color:var(--bs-dropdown-link-hover-color,#fff);
+  background:var(--bs-dropdown-link-hover-bg,rgba(255,255,255,.1));
+}
+.io-native-page-menu .dropdown-item.active {
+  color:var(--bs-dropdown-link-active-color,#fff);
+  background:var(--bs-dropdown-link-active-bg,#0d6efd);
+}
+.io-native-page-jump {
+  position:absolute !important; z-index:1090; top:calc(100% + 6px); left:50%;
+  margin:0; min-width:190px; transform:translateX(-50%);
+  display:block;
+}
+.io-native-page-jump .popover-body { padding:8px; }
+.io-native-pagination-top, .io-native-pagination-bottom { position:relative; }
+
+
+/* 0.8.37 — centre la pagination supérieure indépendamment des contrôles latéraux. */
+.io-native-results-toolbar {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) !important;
+  align-items:center;
+  column-gap:16px;
+  row-gap:8px;
+}
+.io-native-results-toolbar > .io-native-count {
+  grid-column:1 / -1 !important;
+  grid-row:1;
+}
+.io-native-results-toolbar > .io-native-pagination-top {
+  grid-column:2 !important;
+  grid-row:2;
+  justify-self:center;
+  align-self:center;
+  margin:0;
+}
+.io-native-toolbar-controls {
+  grid-column:3;
+  grid-row:2;
+  justify-self:end;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:18px;
+  min-width:0;
+}
+.io-native-toolbar-controls .io-native-page-size,
+.io-native-toolbar-controls .io-native-card-size-control {
+  min-width:0;
+  white-space:nowrap;
+}
+@media(max-width:900px) {
+  .io-native-results-toolbar {
+    grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) !important;
+  }
+  .io-native-toolbar-controls {
+    flex-wrap:wrap;
+    gap:10px 14px;
+  }
+}
+@media(max-width:700px) {
+  .io-native-results-toolbar {
+    grid-template-columns:1fr !important;
+    justify-items:stretch;
+  }
+  .io-native-results-toolbar > .io-native-count,
+  .io-native-results-toolbar > .io-native-pagination-top,
+  .io-native-toolbar-controls {
+    grid-column:1 !important;
+    justify-self:stretch;
+  }
+  .io-native-results-toolbar > .io-native-pagination-top {
+    grid-row:2;
+    justify-self:center;
+  }
+  .io-native-toolbar-controls {
+    grid-row:3;
+    justify-content:center;
+  }
+}
+
+
+/* 0.8.38 — uniform result cards and fixed marker-preview viewport.
+   Crop previews consistently without stretching images or videos, regardless
+   of the source marker's aspect ratio. Keep every result card the same size. */
+.io-native-page .io-native-results .io-native-result {
+  height:320px !important;
+  min-height:320px !important;
+  max-height:320px !important;
+}
+.io-native-page .io-native-results .io-native-result > .io-native-thumb-link {
+  display:block !important;
+  flex:0 0 170px !important;
+  width:100% !important;
+  height:170px !important;
+  min-height:170px !important;
+  max-height:170px !important;
+  aspect-ratio:auto !important;
+  overflow:hidden !important;
+}
+.io-native-page .io-native-results .io-native-result > .io-native-thumb-link > .io-native-thumb {
+  display:block !important;
+  width:100% !important;
+  height:100% !important;
+  min-height:100% !important;
+  max-height:100% !important;
+  object-fit:cover !important;
+  object-position:center center !important;
+}
+.io-native-page .io-native-results .io-native-result > .io-native-result-content {
+  flex:1 1 auto !important;
+  min-height:0 !important;
+  overflow:hidden !important;
+}
+.io-native-page .io-native-results .io-native-result-performers {
+  display:-webkit-box !important;
+  -webkit-box-orient:vertical !important;
+  -webkit-line-clamp:2 !important;
+  overflow:hidden !important;
+}
+.io-native-page .io-native-results .io-native-scene-link {
+  display:-webkit-box !important;
+  -webkit-box-orient:vertical !important;
+  -webkit-line-clamp:2 !important;
+  overflow:hidden !important;
+}
+
+
+/* 0.8.40 — l'onglet Images conserve l'aperçu complet, sans recadrage.
+   L'onglet Scènes conserve le rendu cover validé en 0.8.38. */
+.io-native-page.io-native-images-tab .io-native-results .io-native-result > .io-native-thumb-link > .io-native-thumb {
+  object-fit:contain !important;
+  object-position:center center !important;
+  background:#000 !important;
+}
+
+/* 0.8.41 — harmonise native filter selects with Stash dark dropdowns */
+.io-native-page .io-native-filter select.form-control,
+.io-native-page .io-native-page-size select.form-control {
+  color-scheme: dark;
+  color: var(--bs-body-color, #f8f9fa);
+  background-color: var(--bs-tertiary-bg, #344a59);
+  border: 1px solid var(--bs-border-color, #50616d);
+  border-radius: 4px;
+  box-shadow: none;
+}
+.io-native-page .io-native-filter select.form-control:focus,
+.io-native-page .io-native-page-size select.form-control:focus {
+  color: var(--bs-body-color, #f8f9fa);
+  background-color: var(--bs-tertiary-bg, #344a59);
+  border-color: var(--bs-primary, #0d6efd);
+  box-shadow: 0 0 0 .15rem rgba(13, 110, 253, .2);
+}
+.io-native-page .io-native-filter select.form-control option,
+.io-native-page .io-native-page-size select.form-control option {
+  color: #f8f9fa;
+  background-color: #344a59;
+}
+.io-native-page .io-native-filter select.form-control option:checked,
+.io-native-page .io-native-page-size select.form-control option:checked {
+  color: #fff;
+  background-color: #0d6efd;
+}
+
+
+/* 0.8.42 — harmonisation complète du panneau de recherche avec le thème sombre */
+.io-native-page > .card.mb-3 {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.io-native-page > .card.mb-3 > .card-body.io-native-filter-grid {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.io-native-page .io-native-filter input.form-control,
+.io-native-page .io-native-filter select.form-control,
+.io-native-page .io-native-page-size select.form-control,
+.io-native-page .io-native-page-size input.form-control {
+  color-scheme: dark;
+  color: var(--bs-body-color, #f8f9fa) !important;
+  background: var(--bs-tertiary-bg, #344a59) !important;
+  border: 0 !important;
+  outline: 0;
+  box-shadow: none !important;
+}
+.io-native-page .io-native-filter input.form-control::placeholder {
+  color: rgba(235, 241, 246, .68) !important;
+  opacity: 1;
+}
+.io-native-page .io-native-filter input.form-control:focus,
+.io-native-page .io-native-filter select.form-control:focus,
+.io-native-page .io-native-page-size select.form-control:focus,
+.io-native-page .io-native-page-size input.form-control:focus {
+  background: var(--bs-tertiary-bg, #344a59) !important;
+  border: 0 !important;
+  outline: 2px solid rgba(13, 110, 253, .65) !important;
+  outline-offset: 0;
+  box-shadow: none !important;
+}
+.io-native-page .io-native-filter input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  opacity: .8;
+  cursor: pointer;
+}
+.io-native-page .io-native-filter select.form-control option,
+.io-native-page .io-native-page-size select.form-control option {
+  color: #f8f9fa;
+  background: #344a59;
+}
+.io-native-page .io-native-filter select.form-control option:checked,
+.io-native-page .io-native-page-size select.form-control option:checked {
+  color: #fff;
+  background: #0d6efd;
+}
+
+
+/* 0.8.43 — aligne exactement la couleur des champs sur celle des boutons de pagination. */
+.io-native-page {
+  --io-native-pagination-control-bg: #2f424e;
+}
+.io-native-page .io-native-filter input.form-control,
+.io-native-page .io-native-filter select.form-control,
+.io-native-page .io-native-page-size select.form-control,
+.io-native-page .io-native-page-size input.form-control {
+  background-color: var(--io-native-pagination-control-bg) !important;
+}
+.io-native-page .io-native-filter input.form-control:focus,
+.io-native-page .io-native-filter select.form-control:focus,
+.io-native-page .io-native-page-size select.form-control:focus,
+.io-native-page .io-native-page-size input.form-control:focus {
+  background-color: var(--io-native-pagination-control-bg) !important;
+}
+
+
+/* 0.8.44 — compteur, pagination et réglages sur une seule ligne.
+   Les colonnes latérales de même largeur maintiennent la pagination au centre
+   de la page, quelle que soit la largeur du compteur ou des réglages. */
+.io-native-page .io-native-results-toolbar {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) !important;
+  align-items:center !important;
+  column-gap:16px !important;
+  row-gap:6px !important;
+  margin:4px 0 10px !important;
+}
+.io-native-page .io-native-results-toolbar > .io-native-count {
+  grid-column:1 !important;
+  grid-row:1 !important;
+  justify-self:start !important;
+  min-width:0;
+}
+.io-native-page .io-native-results-toolbar > .io-native-pagination-top {
+  grid-column:2 !important;
+  grid-row:1 !important;
+  justify-self:center !important;
+  align-self:center !important;
+  margin:0 !important;
+}
+.io-native-page .io-native-toolbar-controls {
+  grid-column:3 !important;
+  grid-row:1 !important;
+  justify-self:end !important;
+  min-width:0;
+}
+@media(max-width:700px) {
+  .io-native-page .io-native-results-toolbar {
+    grid-template-columns:minmax(0,1fr) !important;
+    row-gap:8px !important;
+  }
+  .io-native-page .io-native-results-toolbar > .io-native-count,
+  .io-native-page .io-native-results-toolbar > .io-native-pagination-top,
+  .io-native-page .io-native-toolbar-controls {
+    grid-column:1 !important;
+    justify-self:stretch !important;
+  }
+  .io-native-page .io-native-results-toolbar > .io-native-count { grid-row:1 !important; }
+  .io-native-page .io-native-results-toolbar > .io-native-pagination-top {
+    grid-row:2 !important;
+    justify-self:center !important;
+  }
+  .io-native-page .io-native-toolbar-controls {
+    grid-row:3 !important;
+    justify-content:center;
+  }
+}
+
+
+/* 0.8.47 — aperçu au format natif 16:9 et cartes plus larges.
+   L'image entière est visible : aucune découpe latérale, quel que soit le ratio
+   du marqueur. Les ratios différents du 16:9 sont letterboxés sur fond noir. */
+.io-native-page .io-native-results .io-native-result {
+  height:auto !important;
+  min-height:0 !important;
+  max-height:none !important;
+}
+.io-native-page .io-native-results .io-native-result > .io-native-thumb-link {
+  display:flex !important;
+  flex:0 0 auto !important;
+  width:100% !important;
+  height:auto !important;
+  min-height:0 !important;
+  max-height:none !important;
+  aspect-ratio:16 / 9 !important;
+  align-items:center !important;
+  justify-content:center !important;
+  overflow:hidden !important;
+  background:#000 !important;
+}
+.io-native-page .io-native-results .io-native-result > .io-native-thumb-link > .io-native-thumb {
+  display:block !important;
+  width:100% !important;
+  height:100% !important;
+  min-height:0 !important;
+  max-height:none !important;
+  object-fit:contain !important;
+  object-position:center center !important;
+  background:#000 !important;
+}
+.io-native-page .io-native-results .io-native-result > .io-native-result-content {
+  flex:0 0 104px !important;
+  height:104px !important;
+  min-height:104px !important;
+  max-height:104px !important;
+  gap:4px !important;
+  padding:8px 10px 7px !important;
+  overflow:hidden !important;
+}
+.io-native-page .io-native-results .io-native-result-performers {
+  -webkit-line-clamp:2 !important;
+  line-height:1.2 !important;
+}
+.io-native-page .io-native-results .io-native-result-meta {
+  line-height:1.25 !important;
+}
+.io-native-page .io-native-results .io-native-scene-link {
+  -webkit-line-clamp:2 !important;
+  line-height:1.25 !important;
+}
+
+/* 0.8.48 — onglet Statistiques Individual O, inspiré des deux vues Stash+. */
+.io-statistics { padding: 1.1rem 0 2rem; color: var(--bs-body-color, #f1f3f5); }
+.io-stats-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:0 0 1.4rem; }
+.io-stats-kpi-value { font-size:clamp(1.55rem,3vw,2.25rem); line-height:1.15; font-weight:750; margin-bottom:5px; }
+.io-stats-tabs-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5rem 1rem; border-bottom:1px solid var(--bs-border-color,rgba(255,255,255,.14)); margin:0 0 1.25rem; }
+.io-stats-tabs { display:flex; flex-wrap:wrap; gap:0; border-bottom:0; margin:0; }
+.io-stats-tabs button { appearance:none; border:0; border-bottom:3px solid transparent; background:transparent; color:var(--bs-secondary-color,#adb5bd); padding:.8rem 1rem .7rem; font-weight:600; cursor:pointer; }
+.io-stats-tabs button:hover { color:var(--bs-body-color,#fff); }
+.io-stats-tabs button.active { color:var(--bs-body-color,#fff); border-bottom-color:#218b67; }
+.io-stats-section { padding:.35rem 0 1rem; }
+.io-stats-section-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem; margin-bottom:1.25rem; }
+.io-stats-section-heading h2 { font-size:1.35rem; font-weight:700; margin:0 0 .25rem; }
+.io-stats-section-heading p { margin:0; }
+.io-stats-period-select { width:auto; min-width:125px; max-width:210px; background:#2f424e !important; color:#f5f7f8 !important; border:1px solid rgba(255,255,255,.1) !important; }
+.io-stats-month-selectors { justify-content:flex-start; }
+.io-stats-month-select-group { display:flex; align-items:center; gap:.55rem; flex-wrap:wrap; }
+.io-stats-month-select { min-width:145px; }
+.io-stats-year-select { min-width:105px; }
+.io-stats-podium { display:flex; justify-content:center; align-items:flex-end; column-gap:8px !important; row-gap:0; margin:1.15rem auto 1.5rem; max-width:660px; min-height:300px; }
+.io-stats-podium-person { display:flex; width:auto !important; flex:1 1 0 !important; min-width:0; max-width:200px; flex-direction:column; align-items:center; justify-content:flex-end; color:inherit !important; text-decoration:none !important; text-align:center; transform:scale(1); transform-origin:center bottom; transition:transform .18s ease, filter .18s ease; position:relative; z-index:0; }
+.io-stats-podium-person:hover, .io-stats-podium-person:focus-visible { text-decoration:none !important; transform:scale(1.045) !important; filter:brightness(1.05); z-index:2; }
+.io-stats-podium-person.is-first { transform:translateY(-8px) scale(1); }
+.io-stats-podium-person.is-first:hover, .io-stats-podium-person.is-first:focus-visible { transform:translateY(-8px) scale(1.045) !important; filter:brightness(1.05); z-index:2; }
+.io-stats-podium-medal { font-size:2rem; line-height:1.2; margin-bottom:.45rem; }
+.io-stats-podium-name { width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; }
+.io-stats-podium-count { font-size:.9rem; opacity:.82; margin:.2rem 0 .55rem; }
+.io-stats-podium-base { display:flex; align-items:center; justify-content:center; width:100%; max-width:184px; margin-inline:0; clip-path:inset(0 4px 0 4px round 6px 6px 0 0); border-radius:6px 6px 0 0; background:#3a4b57; color:#fff; font-weight:800; font-size:1.2rem; box-shadow:inset 0 1px rgba(255,255,255,.2),0 5px 14px rgba(0,0,0,.12); }
+.io-stats-podium-person:nth-child(1) .io-stats-podium-base { background:#a5a9b5; color:#18232b; }
+.io-stats-podium-person:nth-child(2) .io-stats-podium-base { background:#ffc94f; color:#282016; }
+.io-stats-podium-person:nth-child(3) .io-stats-podium-base { background:#c77d3b; color:#251b14; }
+.io-stats-ranking { max-width:900px; margin:0 auto; border:1px solid rgba(255,255,255,.09); border-radius:8px; overflow:hidden; }
+.io-stats-ranking-row { display:flex; align-items:center; gap:12px; min-height:49px; padding:8px 14px; color:inherit !important; text-decoration:none !important; background:rgba(255,255,255,.025); border-bottom:1px solid rgba(255,255,255,.07); }
+.io-stats-ranking-row:last-child { border-bottom:0; }
+.io-stats-ranking-row:hover { background:rgba(255,255,255,.075); }
+.io-stats-rank-number { width:36px; flex:0 0 36px; font-weight:700; text-align:center; }
+.io-stats-ranking-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+.io-stats-ranking-count { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.io-stats-ranking-toggle { display:block; width:100%; max-width:900px; margin:0 auto 1rem; padding:.65rem 1rem; color:inherit; background:rgba(255,255,255,.025); border:1px solid rgba(255,255,255,.09); border-top:0; border-radius:0 0 8px 8px; font-weight:600; cursor:pointer; transition:background .15s ease; }
+.io-stats-ranking-toggle:hover { background:rgba(255,255,255,.075); }
+.io-stats-empty,.io-stats-state { padding:2rem 1rem; text-align:center; color:var(--bs-secondary-color,#adb5bd); }
+.io-stats-month-summary { display:flex; align-items:center; justify-content:flex-end; margin:0 0 0 auto; padding:.45rem .75rem; border:1px solid #278568; border-radius:6px; background:#176b52; color:#fff; white-space:nowrap; }
+.io-stats-calendar { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; max-width:900px; margin:0 auto 1.8rem; }
+.io-stats-weekday { text-align:center; color:var(--bs-secondary-color,#adb5bd); font-size:.78rem; font-weight:700; padding:.35rem 0; }
+.io-stats-day { min-height:62px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; border-radius:5px; border:1px solid rgba(255,255,255,.055); font-size:.85rem; }
+.io-stats-day strong { font-size:.95rem; }
+.io-stats-day-empty { border-color:transparent; background:transparent; }
+.io-stats-subheading { max-width:900px; margin:1.5rem auto .75rem; font-size:1.1rem; font-weight:700; }
+@media (max-width:900px) { .io-stats-summary { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:560px) { .io-stats-month-selectors { align-items:flex-start; } .io-stats-month-summary { margin-left:0; } .io-stats-podium { gap:8px; } .io-stats-podium-name { font-size:.82rem; } .io-stats-calendar { gap:3px; } .io-stats-day { min-height:48px; font-size:.75rem; } .io-stats-tabs button { padding:.7rem .6rem; font-size:.86rem; } }
+.io-stats-data-note { margin:-.65rem 0 1.15rem; color:var(--bs-secondary-color,#adb5bd); font-size:.78rem; }
+
+
+/* 0.8.49 — portraits in performer rankings and Individual O detail modal. */
+.io-stats-podium-person,
+.io-stats-ranking-row {
+  font: inherit;
+  cursor: pointer;
+}
+.io-stats-podium-person {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.io-stats-podium-avatar-wrap {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  margin-bottom: .45rem;
+}
+.io-stats-podium-avatar {
+  display:block;
+  width:112px;
+  height:112px;
+  object-fit:cover;
+  border-radius:50%;
+  border:3px solid rgba(255,201,79,.95);
+  background:#2f424e;
+}
+.io-stats-podium-person:not(.is-first) .io-stats-podium-avatar { border-color:rgba(210,220,230,.58); }
+.io-stats-podium-person.is-first .io-stats-podium-avatar { width:122px; height:122px; border-width:4px; box-shadow:0 0 0 3px rgba(255,201,79,.16),0 0 22px rgba(255,201,79,.24); }
+.io-stats-podium-name { font-size:1rem; margin-top:.12rem; }
+.io-stats-podium-count { font-size:.96rem; margin:.25rem 0 .65rem; }
+.io-stats-podium-avatar-wrap .io-stats-podium-medal {
+  position:absolute;
+  right:-7px;
+  bottom:-5px;
+  margin:0;
+  font-size:1.35rem;
+  filter:drop-shadow(0 2px 3px rgba(0,0,0,.5));
+}
+.io-stats-performer-avatar {
+  width:34px;
+  height:34px;
+  flex:0 0 34px;
+  object-fit:cover;
+  border-radius:50%;
+  background:#2f424e;
+}
+.io-stats-ranking-row {
+  width:100%;
+  border-left:0;
+  border-right:0;
+  border-top:0;
+  text-align:left;
+  color:inherit;
+}
+.io-stats-modal-backdrop {
+  position:fixed;
+  inset:0;
+  z-index:20000;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:24px;
+  background:rgba(0,0,0,.72);
+  backdrop-filter:blur(3px);
+}
+.io-stats-performer-modal {
+  position:relative;
+  width:min(900px, calc(100vw - 160px));
+  max-height:min(90vh, 1100px);
+  overflow:auto;
+  padding:26px;
+  color:var(--bs-body-color,#f1f3f5);
+  background:#202c34;
+  border:1px solid rgba(255,255,255,.13);
+  border-radius:14px;
+  box-shadow:0 20px 70px rgba(0,0,0,.55);
+}
+ .io-stats-modal-close {
+  position:absolute;
+  top:14px;
+  right:14px;
+  width:42px;
+  height:42px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:0 0 2px;
+  border:1px solid rgba(255,255,255,.2);
+  border-radius:14px;
+  background:linear-gradient(145deg, rgba(69,88,101,.96), rgba(35,49,59,.96));
+  color:#f4f7f9;
+  font-family:Arial, sans-serif;
+  font-size:2rem;
+  font-weight:300;
+  line-height:1;
+  cursor:pointer;
+  box-shadow:0 5px 16px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.1);
+  transition:background .16s ease, border-color .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+.io-stats-modal-close:hover {
+  background:linear-gradient(145deg, #536b7b, #304553);
+  border-color:rgba(255,255,255,.38);
+  box-shadow:0 7px 20px rgba(0,0,0,.36), inset 0 1px 0 rgba(255,255,255,.16);
+  transform:scale(1.06);
+}
+.io-stats-modal-close:active { transform:scale(.97); }
+.io-stats-modal-close:focus-visible { outline:2px solid #8dbbff; outline-offset:3px; }
+.io-stats-modal-header {
+  display:flex;
+  align-items:center;
+  gap:16px;
+  padding:4px 42px 18px 0;
+}
+.io-stats-modal-avatar {
+  width:76px;
+  height:76px;
+  flex:0 0 76px;
+  object-fit:cover;
+  border-radius:50%;
+  background:#2f424e;
+  border:2px solid rgba(255,200,80,.7);
+}
+.io-stats-modal-header h2 { margin:0 0 5px; font-size:1.35rem; font-weight:750; }
+.io-stats-modal-rank { color:var(--bs-secondary-color,#adb5bd); font-size:.88rem; }
+.io-stats-modal-metrics {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  justify-items:center;
+  align-items:center;
+  gap:12px;
+  margin:2px 0 24px;
+  padding:10px 0 14px;
+  border-top:1px solid rgba(255,255,255,.08);
+  border-bottom:1px solid rgba(255,255,255,.08);
+}
+.io-stats-modal-metrics > div {
+  display:flex;
+  min-width:0;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  padding:2px 8px;
+  text-align:center;
+}
+.io-stats-modal-metrics strong { font-size:1.35rem; line-height:1.2; font-variant-numeric:tabular-nums; }
+.io-stats-modal-metrics span { color:var(--bs-secondary-color,#adb5bd); font-size:.82rem; }
+.io-stats-modal-list-title { margin:0 0 10px; font-size:1rem; font-weight:700; }
+.io-stats-score-table { width:100%; margin:0 0 10px; border-collapse:collapse; font-size:.88rem; }
+.io-stats-score-table td { padding:9px 8px; border-bottom:1px solid rgba(255,255,255,.09); }
+.io-stats-score-table td:first-child { font-weight:650; }
+.io-stats-score-table td:nth-child(2) { color:var(--bs-secondary-color,#adb5bd); text-align:center; }
+.io-stats-score-table td:last-child { color:#e8c15a; font-weight:750; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.io-stats-score-table .io-stats-score-total td { border-top:1px solid rgba(255,255,255,.2); border-bottom:0; font-size:1rem; font-weight:800; }
+.io-stats-score-note { margin:0 0 20px; color:var(--bs-secondary-color,#adb5bd); font-size:.76rem; line-height:1.45; }
+
+.io-stats-performer-events { display:flex; flex-direction:column; }
+.io-stats-event-row {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-width:0;
+  padding:9px 2px;
+  color:inherit !important;
+  text-decoration:none !important;
+  border-bottom:1px solid rgba(255,255,255,.08);
+}
+.io-stats-event-row:hover { background:rgba(255,255,255,.045); }
+.io-stats-event-row > img {
+  width:112px;
+  height:63px;
+  flex:0 0 112px;
+  object-fit:cover;
+  border-radius:5px;
+  background:#101519;
+}
+.io-stats-event-info { display:flex; flex:1; min-width:0; flex-direction:column; gap:4px; }
+.io-stats-event-info strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.9rem; }
+.io-stats-event-info small { color:var(--bs-secondary-color,#adb5bd); font-size:.78rem; }
+.io-stats-event-performer-count { white-space:nowrap; color:#e8c15a; font-weight:700; font-size:.82rem; }
+@media(max-width:600px) {
+  .io-stats-modal-backdrop { padding:8px; }
+  .io-stats-performer-modal { padding:18px 14px; max-height:94vh; }
+  .io-stats-modal-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
+  .io-stats-event-row > img { width:82px; height:50px; flex-basis:82px; }
+  .io-stats-podium { min-height:220px; gap:5px; max-width:100%; }
+  .io-stats-podium-avatar-wrap,.io-stats-podium-avatar { width:66px; height:66px; }
+  .io-stats-podium-person.is-first .io-stats-podium-avatar { width:74px; height:74px; }
+  .io-stats-podium-base { max-width:100%; font-size:1rem; }
+}
+
+
+.io-stats-modal-identity {
+  min-width:0;
+  flex:1 1 auto;
+}
+.io-stats-performer-navigation {
+  position:fixed;
+  z-index:20001;
+  top:50%;
+  left:calc(50% - 510px);
+  right:calc(50% - 510px);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  transform:translateY(-50%);
+  pointer-events:none;
+}
+.io-stats-performer-navigation button {
+  width:48px;
+  height:62px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:0 0 5px;
+  border:1px solid rgba(255,255,255,.2);
+  border-radius:17px;
+  background:linear-gradient(145deg, rgba(69,88,101,.96), rgba(35,49,59,.96));
+  color:#f4f7f9;
+  font-family:Arial, sans-serif;
+  font-size:2.55rem;
+  font-weight:300;
+  line-height:1;
+  cursor:pointer;
+  pointer-events:auto;
+  box-shadow:0 5px 16px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.1);
+  transition:background .16s ease, border-color .16s ease, transform .16s ease, opacity .16s ease, box-shadow .16s ease;
+}
+.io-stats-performer-navigation button:hover:not(:disabled) {
+  background:linear-gradient(145deg, #536b7b, #304553);
+  border-color:rgba(255,255,255,.38);
+  box-shadow:0 7px 20px rgba(0,0,0,.36), inset 0 1px 0 rgba(255,255,255,.16);
+  transform:scale(1.06);
+}
+.io-stats-performer-navigation button:active:not(:disabled) { transform:scale(.97); }
+.io-stats-performer-navigation button:disabled {
+  opacity:.22;
+  cursor:not-allowed;
+  box-shadow:none;
+}
+
+@media (max-width:1020px) {
+  .io-stats-performer-modal { width:calc(100vw - 160px); }
+  .io-stats-performer-navigation { left:8px; right:8px; }
+}
+@media (max-width:700px) {
+  .io-stats-performer-modal { width:calc(100vw - 112px); padding:18px 14px; }
+  .io-stats-performer-navigation { left:4px; right:4px; }
+  .io-stats-performer-navigation button { width:38px; height:52px; border-radius:14px; font-size:2.1rem; }
+}
+@media (max-width:560px) {
+  .io-stats-modal-header { gap:10px; }
+  .io-stats-modal-avatar { width:58px; height:58px; flex-basis:58px; }
+  .io-stats-modal-header h2 { font-size:1.08rem; }
+  .io-stats-performer-navigation { left:5px; right:5px; }
+  .io-stats-performer-navigation button { width:38px; height:50px; border-radius:14px; font-size:2.1rem; }
+}
+
+/* 0.8.76 — Monthly: agenda plus compact et podium rapproché. */
+.io-stats-month-overview {
+  display:grid;
+  /* L’agenda reste lisible mais ne monopolise plus la moitié de l’écran. */
+  grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);
+  align-items:center;
+  column-gap:clamp(10px,1vw,18px);
+  row-gap:0;
+  margin:0 auto 1.6rem;
+}
+.io-stats-month-overview .io-stats-calendar {
+  width:100%;
+  max-width:none;
+  margin:0;
+  gap:5px;
+}
+.io-stats-month-overview .io-stats-podium {
+  width:100%;
+  max-width:none;
+  min-height:300px;
+  margin:0;
+  /* Le podium démarre près de l’agenda au lieu d’être centré dans une large colonne vide. */
+  justify-content:flex-start;
+  padding-left:clamp(0px,.8vw,12px);
+  gap:clamp(6px,1vw,14px);
+}
+.io-stats-day {
+  appearance:none;
+  width:100%;
+  padding:7px 3px;
+  color:inherit;
+  font:inherit;
+  cursor:default;
+  transition:filter .14s ease, transform .14s ease, border-color .14s ease;
+}
+.io-stats-day.has-entries { cursor:pointer; border-color:rgba(255,255,255,.13); }
+.io-stats-day.has-entries:hover { filter:brightness(1.13); border-color:rgba(255,255,255,.4); transform:translateY(-1px); }
+.io-stats-day:focus-visible { outline:2px solid #e8c15a; outline-offset:2px; }
+.io-stats-day:disabled { opacity:1; }
+.io-stats-day-count { display:flex; align-items:center; justify-content:center; gap:4px; }
+.io-stats-day-icon { display:inline-flex; align-items:center; justify-content:center; width:17px; height:17px; color:#f5f7f8; }
+.io-stats-day-icon .individual-o-icon { width:16px; height:16px; flex:0 0 16px; vertical-align:middle; }
+.io-stats-day-count strong { font-size:.9rem; line-height:1; }
+.io-stats-day-modal { width:min(760px, calc(100vw - 160px)); }
+.io-stats-day-modal-header { display:flex; align-items:baseline; gap:12px; padding:2px 48px 16px 0; margin-bottom:8px; border-bottom:1px solid rgba(255,255,255,.1); }
+.io-stats-day-modal-header h2 { margin:0; font-size:1.3rem; font-weight:750; }
+.io-stats-day-modal-header span { color:var(--bs-secondary-color,#adb5bd); font-size:.86rem; }
+@media(max-width:900px) {
+  .io-stats-month-overview { grid-template-columns:minmax(0,1fr); gap:28px; }
+  .io-stats-month-overview .io-stats-podium { max-width:660px; margin:0 auto 1rem; }
+}
+@media(max-width:600px) {
+  .io-stats-day-modal { width:calc(100vw - 16px); }
+  .io-stats-day-modal-header { flex-direction:column; align-items:flex-start; gap:4px; }
+}
+
+
+/* 0.8.77 — Monthly: vue centrée et cases de calendrier carrées. */
+.io-stats-month-overview {
+  width: min(100%, 1320px);
+  margin: 0 auto 1.6rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  justify-items: center;
+  column-gap: clamp(16px, 2vw, 30px);
+}
+.io-stats-month-overview .io-stats-calendar {
+  width: 100%;
+  max-width: 580px;
+  margin: 0 auto;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  justify-self: center;
+}
+.io-stats-month-overview .io-stats-day {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 1 / 1;
+  padding: 4px 2px;
+}
+.io-stats-month-overview .io-stats-day-empty {
+  aspect-ratio: 1 / 1;
+}
+.io-stats-month-overview .io-stats-podium {
+  width: 100%;
+  max-width: 620px;
+  min-width: 0;
+  margin: 0 auto;
+  padding-left: 0;
+  justify-content: center;
+}
+@media (max-width: 900px) {
+  .io-stats-month-overview {
+    width: min(100%, 620px);
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 24px;
+  }
+  .io-stats-month-overview .io-stats-calendar {
+    max-width: 580px;
+  }
+  .io-stats-month-overview .io-stats-podium {
+    max-width: 620px;
+    min-height: 280px;
+  }
+}
+
+
+/* 0.8.78 — podium : bases alignées, rangs stylisés et portraits rectangulaires. */
+.io-stats-podium {
+  align-items: flex-end !important;
+}
+.io-stats-podium-person.is-first {
+  transform: none !important;
+}
+.io-stats-podium-base {
+  font-family: Georgia, "Times New Roman", serif !important;
+  font-size: clamp(2rem, 3vw, 2.8rem) !important;
+  font-weight: 900 !important;
+  letter-spacing: -0.06em;
+  line-height: 1;
+  text-shadow: 0 1px 0 rgba(255,255,255,.28), 0 3px 8px rgba(0,0,0,.18);
+}
+.io-stats-podium-avatar-wrap {
+  width: 100px !important;
+  height: 136px !important;
+  margin-bottom: .55rem !important;
+}
+.io-stats-podium-avatar {
+  width: 100px !important;
+  height: 136px !important;
+  aspect-ratio: 3 / 4;
+  object-fit: cover !important;
+  border-radius: 10px !important;
+  border: 3px solid #aeb8c4 !important;
+  box-shadow: 0 3px 12px rgba(0,0,0,.22);
+}
+.io-stats-podium-person:nth-child(1) .io-stats-podium-avatar {
+  border-color: #b9c3cf !important;
+}
+.io-stats-podium-person:nth-child(2) .io-stats-podium-avatar {
+  width: 110px !important;
+  height: 148px !important;
+  border: 4px solid #ffc94f !important;
+  box-shadow: 0 0 0 3px rgba(255,201,79,.16), 0 0 22px rgba(255,201,79,.24);
+}
+.io-stats-podium-person:nth-child(3) .io-stats-podium-avatar {
+  border-color: #c77d3b !important;
+}
+.io-stats-podium-avatar-wrap .io-stats-podium-medal {
+  right: -9px !important;
+  bottom: -7px !important;
+  z-index: 2;
+  font-size: 1.4rem !important;
+}
+@media (max-width: 700px) {
+  .io-stats-podium-avatar-wrap,
+  .io-stats-podium-avatar {
+    width: 76px !important;
+    height: 104px !important;
+  }
+  .io-stats-podium-person:nth-child(2) .io-stats-podium-avatar {
+    width: 84px !important;
+    height: 112px !important;
+  }
+  .io-stats-podium-base {
+    font-size: 1.8rem !important;
+  }
+}
+
+/* 0.8.79 — podium : portraits agrandis, score intégré à la marche et espacement resserré. */
+.io-stats-podium {
+  gap: 4px !important;
+  max-width: 700px !important;
+}
+.io-stats-podium-person {
+  max-width: 232px !important;
+}
+.io-stats-podium-avatar-wrap {
+  width: 124px !important;
+  height: 166px !important;
+  margin-bottom: .28rem !important;
+}
+.io-stats-podium-avatar {
+  width: 124px !important;
+  height: 166px !important;
+}
+.io-stats-podium-person:nth-child(2) .io-stats-podium-avatar {
+  width: 136px !important;
+  height: 182px !important;
+}
+.io-stats-podium-name {
+  margin: .05rem 0 .12rem !important;
+  line-height: 1.15;
+}
+.io-stats-podium-base {
+  flex-direction: column !important;
+  gap: .28rem;
+  padding: .35rem .2rem .45rem;
+  box-sizing: border-box;
+}
+.io-stats-podium-rank {
+  display: block;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(2.1rem, 3.1vw, 2.8rem);
+  line-height: 1;
+}
+.io-stats-podium-score {
+  display: block;
+  font-family: inherit;
+  font-size: .88rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.15;
+  text-shadow: none;
+}
+@media (max-width: 700px) {
+  .io-stats-podium-avatar-wrap,
+  .io-stats-podium-avatar {
+    width: 88px !important;
+    height: 118px !important;
+  }
+  .io-stats-podium-person:nth-child(2) .io-stats-podium-avatar {
+    width: 98px !important;
+    height: 132px !important;
+  }
+  .io-stats-podium-base { padding: .25rem .1rem .35rem; }
+  .io-stats-podium-rank { font-size: 1.8rem; }
+  .io-stats-podium-score { font-size: .72rem; }
+}
+
+
+/* 0.8.80 — podium : nom sous la marche et marches jointives. */
+.io-stats-podium {
+  display: flex !important;
+  align-items: flex-end !important;
+  justify-content: center !important;
+  gap: 0 !important;
+  width: min(100%, 700px) !important;
+  max-width: 700px !important;
+}
+.io-stats-podium-person {
+  flex: 1 1 0 !important;
+  width: 33.333% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  gap: 0 !important;
+}
+.io-stats-podium-avatar-wrap {
+  flex: 0 0 auto !important;
+  margin-bottom: .35rem !important;
+}
+.io-stats-podium-base {
+  width: 100% !important;
+  max-width: none !important;
+  flex: 0 0 auto !important;
+}
+.io-stats-podium-name {
+  order: 3 !important;
+  width: 100% !important;
+  margin: 2px 0 0 !important;
+  padding: 0 2px !important;
+  line-height: 1.15 !important;
+  text-align: center !important;
+}
+@media (max-width: 700px) {
+  .io-stats-podium { width: 100% !important; }
+  .io-stats-podium-person { width: 33.333% !important; }
+  .io-stats-podium-name { font-size: .78rem !important; }
+}
+
+
+/* 0.8.81 — podium : le portrait central dispose de son propre conteneur à la bonne taille. */
+.io-stats-podium-person:nth-child(2) .io-stats-podium-avatar-wrap {
+  width: 148px !important;
+  height: 198px !important;
+  flex: 0 0 198px !important;
+  margin-bottom: .35rem !important;
+}
+.io-stats-podium-person:nth-child(2) .io-stats-podium-avatar {
+  display: block !important;
+  width: 148px !important;
+  height: 198px !important;
+  max-width: none !important;
+  object-fit: cover !important;
+}
+@media (max-width: 700px) {
+  .io-stats-podium-person:nth-child(2) .io-stats-podium-avatar-wrap {
+    width: 108px !important;
+    height: 144px !important;
+    flex-basis: 144px !important;
+  }
+  .io-stats-podium-person:nth-child(2) .io-stats-podium-avatar {
+    width: 108px !important;
+    height: 144px !important;
+  }
+}
+
+
+/* 0.8.82 — podium : suppression du double liseré doré du portrait central. */
+.io-stats-podium-person:nth-child(2) .io-stats-podium-avatar {
+  border: 4px solid #ffc94f !important;
+  outline: none !important;
+  box-shadow: 0 3px 12px rgba(0,0,0,.22) !important;
+  filter: none !important;
+}
+.io-stats-podium-person:nth-child(2) .io-stats-podium-avatar::before,
+.io-stats-podium-person:nth-child(2) .io-stats-podium-avatar::after {
+  content: none !important;
+  display: none !important;
+}
+
+/* 0.8.83 — Monthly : navigation mensuelle et intensités de couleur plus lisibles. */
+.io-stats-calendar-wrap {
+  width:100%;
+  max-width:580px;
+  min-width:0;
+  margin:0 auto;
+}
+.io-stats-calendar-weekbar {
+  display:grid;
+  grid-template-columns:34px minmax(0,1fr) 34px;
+  align-items:center;
+  gap:5px;
+  margin:0 0 7px;
+}
+.io-stats-weekdays {
+  display:grid;
+  grid-template-columns:repeat(7,minmax(0,1fr));
+  gap:5px;
+}
+.io-stats-calendar-weekbar .io-stats-weekday {
+  min-width:0;
+  padding:.35rem 0;
+}
+.io-stats-month-nav {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:32px;
+  height:32px;
+  padding:0;
+  border:1px solid rgba(255,255,255,.16);
+  border-radius:9px;
+  background:rgba(255,255,255,.07);
+  color:#f3f6f8;
+  font-size:1.55rem;
+  font-weight:500;
+  line-height:1;
+  cursor:pointer;
+  transition:background .15s ease,border-color .15s ease,transform .15s ease;
+}
+.io-stats-month-nav:hover {
+  background:rgba(255,255,255,.15);
+  border-color:rgba(255,255,255,.34);
+  transform:scale(1.05);
+}
+.io-stats-month-nav:focus-visible { outline:2px solid #e8c15a; outline-offset:2px; }
+.io-stats-calendar-wrap .io-stats-calendar {
+  display:grid;
+  grid-template-columns:repeat(7,minmax(0,1fr));
+  gap:5px;
+  width:100%;
+  max-width:none;
+  margin:0;
+}
+.io-stats-calendar-wrap .io-stats-day {
+  aspect-ratio:1 / 1;
+  min-height:0;
+  padding:4px 2px;
+  background:rgba(255,255,255,.035);
+  border-color:rgba(255,255,255,.07);
+}
+.io-stats-calendar-wrap .io-stats-day.intensity-1 { background:#176b52; border-color:#278568; }
+.io-stats-calendar-wrap .io-stats-day.intensity-2 { background:#218b67; border-color:#32a47e; }
+.io-stats-calendar-wrap .io-stats-day.intensity-3 { background:#20a879; border-color:#35c18f; }
+.io-stats-calendar-wrap .io-stats-day.intensity-4 { background:#36c995; border-color:#62dfb0; color:#102d25; }
+.io-stats-calendar-wrap .io-stats-day.has-entries { box-shadow:inset 0 1px rgba(255,255,255,.10); }
+.io-stats-calendar-wrap .io-stats-day.has-entries:hover { filter:brightness(1.16); }
+@media(max-width:900px) {
+  .io-stats-calendar-wrap { max-width:580px; }
+}
+@media(max-width:560px) {
+  .io-stats-calendar-weekbar { grid-template-columns:30px minmax(0,1fr) 30px; gap:3px; }
+  .io-stats-weekdays { gap:3px; }
+  .io-stats-calendar-wrap .io-stats-calendar { gap:3px; }
+  .io-stats-month-nav { width:28px; height:30px; font-size:1.35rem; }
+}
+
+
+/* 0.8.92 — accès compact au palmarès depuis les fiches performers. */
+.individual-o-performer-awards { display:inline-flex; align-items:center; align-self:center; margin:0 0 0 .45rem; vertical-align:middle; }
+#individual-o-performer-counter { display:inline-flex; vertical-align:middle; margin-right:0; }
+#performer-page .quality-group #individual-o-performer-counter { display:inline-flex; vertical-align:middle; }
+.individual-o-awards-launcher {
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  min-height:30px; padding:2px 8px; border:1px solid rgba(218,177,76,.55);
+  border-radius:7px; background:rgba(218,177,76,.12); color:var(--bs-body-color,#f5f8fa);
+  cursor:pointer; font:inherit; line-height:1; vertical-align:middle;
+}
+.individual-o-awards-launcher:hover { background:rgba(218,177,76,.22); border-color:#e2bd62; }
+.individual-o-awards-launcher-icon { font-size:21px; line-height:1; }
+.individual-o-awards-launcher strong { font-size:13px; font-weight:700; }
+.individual-o-awards-modal { width:min(520px,100%); }
+.individual-o-award-detail-section { margin-top:20px; }
+.individual-o-award-detail-section h3 {
+  margin:0 0 10px; padding-bottom:8px; border-bottom:1px solid #414b58;
+  color:#f1f4f8; font-size:15px; font-weight:750;
+}
+.individual-o-award-detail-row {
+  display:flex; align-items:center; gap:13px; min-height:58px;
+  padding:8px 4px; border-bottom:1px solid rgba(128,140,155,.2);
+}
+.individual-o-award-detail-medal { width:38px; flex:none; text-align:center; font-size:27px; line-height:1; }
+.individual-o-award-detail-info { display:flex; flex-direction:column; gap:3px; }
+.individual-o-award-detail-info strong { color:#f5f7fa; font-size:14px; }
+.individual-o-award-detail-info span { color:#aeb9c7; font-size:12px; }
+.io-stats-awards-tools { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:.75rem; margin:0 0 0 auto; }
+.io-stats-awards-refresh { appearance:none; border:1px solid rgba(255,255,255,.16); border-radius:7px; padding:.48rem .8rem; color:var(--bs-body-color,#f1f3f5); background:rgba(33,139,103,.18); font-weight:650; cursor:pointer; }
+.io-stats-awards-refresh:hover:not(:disabled) { background:rgba(33,139,103,.32); }
+.io-stats-awards-refresh:disabled { opacity:.6; cursor:wait; }
+.io-stats-awards-status { color:var(--bs-secondary-color,#adb5bd); font-size:.84rem; }
+
+/* 0.8.93 — align award refresh with tabs and show the yearly O count. */
+.io-stats-year-summary { margin-left:auto; }
+@media(max-width:640px) { .io-stats-tabs-row { align-items:stretch; } .io-stats-awards-tools { margin-left:0; padding:0 0 .55rem; } }
+
+
+/* Editing the performer assignment on an existing Individual O entry. */
+.individual-o-edit-performers {
+  flex: 1 1 100%;
+  width: 100%;
+  margin: 8px 0 10px;
+}
+.individual-o-edit-performers-title {
+  margin: 0 0 7px;
+  color: var(--bs-body-color, #f5f8fa);
+  font-size: 12px;
+  font-weight: 700;
+}
+.individual-o-edit-performers .individual-o-performers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px 10px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--bs-border-color, #495057);
+  border-radius: 6px;
+}
+.individual-o-history-edit,
+.individual-o-date-editor {
+  min-width: 0;
+}
+
+
+/* Clickable KPI and Stash-rated performer directory in global history. */
+.io-stats-kpi-card { display:block; width:100%; min-height:100%; color:inherit; font:inherit; text-align:left; }
+.io-stats-kpi-card-clickable { position:relative; cursor:pointer; transition:background .16s ease, border-color .16s ease, transform .16s ease, box-shadow .16s ease; }
+.io-stats-kpi-card-clickable:hover {
+  background:#394e5b !important;
+  border-color:rgba(255,255,255,.25) !important;
+  transform:translateY(-1px);
+  box-shadow:0 6px 18px rgba(0,0,0,.18);
+}
+.io-stats-kpi-card-clickable:focus-visible { outline:2px solid #8dbbff; outline-offset:3px; }
+.io-stats-kpi-open-hint { display:block; margin-top:6px; color:#b9d8ef; font-size:.75rem; font-weight:600; }
+.io-stats-concerned-modal { width:min(760px, calc(100vw - 32px)); padding:0; overflow:hidden; display:flex; flex-direction:column; }
+.io-stats-concerned-header { flex:0 0 auto; padding:24px 76px 17px 26px; border-bottom:1px solid rgba(255,255,255,.1); background:#263641; }
+.io-stats-concerned-kicker { color:#9fb3c1; font-size:.68rem; font-weight:800; letter-spacing:.16em; margin-bottom:5px; }
+.io-stats-concerned-header h2 { margin:0 0 5px; font-size:1.45rem; font-weight:750; color:#f5f7f8; }
+.io-stats-concerned-header p { margin:0; color:#b6c2ca; font-size:.85rem; }
+.io-stats-concerned-list { flex:1 1 auto; min-height:180px; max-height:min(66vh,720px); overflow-y:auto; overscroll-behavior:contain; padding:8px 18px; }
+.io-stats-concerned-row { display:flex; align-items:center; gap:13px; min-height:66px; padding:9px 10px; color:inherit !important; text-decoration:none !important; border-bottom:1px solid rgba(255,255,255,.075); border-radius:6px; transition:background .14s ease; }
+.io-stats-concerned-row:hover { background:rgba(255,255,255,.075); }
+.io-stats-concerned-row:focus-visible { outline:2px solid #8dbbff; outline-offset:-2px; }
+.io-stats-concerned-rank { width:34px; flex:0 0 34px; color:#aebdc7; font-size:.83rem; font-weight:700; text-align:center; }
+.io-stats-concerned-avatar { width:46px; height:46px; flex:0 0 46px; object-fit:cover; border-radius:50%; background:#344650; border:1px solid rgba(255,255,255,.14); }
+.io-stats-concerned-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:650; }
+.io-stats-concerned-rating { display:flex; align-items:center; justify-content:flex-end; gap:8px; min-width:132px; white-space:nowrap; }
+.io-stats-stash-stars { display:inline-flex; gap:1px; font-size:1.15rem; line-height:1; letter-spacing:-1px; }
+.io-stats-stash-star { display:inline-block; }
+.io-stats-concerned-rating strong { min-width:30px; color:#f1f3f5; font-size:.9rem; font-variant-numeric:tabular-nums; text-align:right; }
+.io-stats-unrated { color:#aeb8bf; font-size:.78rem; }
+.io-stats-concerned-footer { flex:0 0 auto; padding:12px 20px; color:#b8c4cc; background:#263641; border-top:1px solid rgba(255,255,255,.1); font-size:.78rem; text-align:center; }
+@media (max-width:560px) {
+  .io-stats-concerned-header { padding:20px 60px 14px 18px; }
+  .io-stats-concerned-list { padding:6px 8px; }
+  .io-stats-concerned-row { gap:8px; padding:8px 5px; }
+  .io-stats-concerned-avatar { width:38px; height:38px; flex-basis:38px; }
+  .io-stats-concerned-rank { width:25px; flex-basis:25px; }
+  .io-stats-concerned-rating { min-width:104px; gap:5px; }
+  .io-stats-stash-stars { font-size:1rem; }
+}
+
+
+/* Global KPI history dialogs */
+.io-stats-history-modal { width:min(820px, calc(100vw - 32px)); }
+.io-stats-history-list { padding-top:8px; padding-bottom:8px; }
+.io-stats-global-event-row { min-height:82px; }
+.io-stats-history-performers { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+
+/* 0.9.03 — align the main navigation tabs with the Yearly / Monthly underline tabs */
+.io-native-page .io-history-tabs.io-stats-tabs {
+  display:flex;
+  flex-wrap:wrap;
+  gap:0;
+  align-items:stretch;
+  border-bottom:1px solid var(--bs-border-color,rgba(255,255,255,.14));
+  margin:0 0 1.25rem;
+}
+.io-native-page .io-history-tabs.io-stats-tabs .nav-link {
+  appearance:none;
+  display:inline-flex;
+  align-items:center;
+  gap:.35rem;
+  border:0 !important;
+  border-bottom:3px solid transparent !important;
+  border-radius:0 !important;
+  background:transparent !important;
+  box-shadow:none !important;
+  color:var(--bs-secondary-color,#adb5bd);
+  padding:.8rem 1rem .7rem;
+  margin:0;
+  font-size:.9rem;
+  font-weight:600;
+  line-height:1.2;
+  cursor:pointer;
+  transition:color .15s ease,border-color .15s ease;
+}
+.io-native-page .io-history-tabs.io-stats-tabs .nav-link:hover,
+.io-native-page .io-history-tabs.io-stats-tabs .nav-link:focus-visible {
+  color:var(--bs-body-color,#fff);
+  background:transparent !important;
+  border-bottom-color:rgba(33,139,103,.45) !important;
+  outline:none;
+  box-shadow:none !important;
+}
+.io-native-page .io-history-tabs.io-stats-tabs .nav-link.active,
+.io-native-page .io-history-tabs.io-stats-tabs .nav-link.active:hover {
+  color:var(--bs-body-color,#fff);
+  background:transparent !important;
+  border-bottom-color:#218b67 !important;
+  box-shadow:none !important;
+}
+
+
+/* 0.9.07 — All Time reuses the Yearly medal, with a static icy-blue finish */
+.io-stats-tabs .io-stats-alltime-tab { position:relative; }
+.io-stats-tabs .io-stats-alltime-medal {
+  position:relative;
+  display:inline-block;
+  line-height:1;
+  margin-right:1px;
+  /* Same 🏅 medal glyph as Yearly, recolored silver/ice-blue. */
+  filter:grayscale(.72) sepia(.22) hue-rotate(165deg) saturate(1.75) brightness(1.18)
+    drop-shadow(0 0 2px rgba(180,225,255,.9));
+}
+.io-stats-tabs .io-stats-alltime-medal::after {
+  content:'✦';
+  position:absolute;
+  top:-5px;
+  right:-6px;
+  color:#f4fbff;
+  font-size:9px;
+  line-height:1;
+  text-shadow:0 0 2px #fff,0 0 5px #8bd1ff,0 0 8px #4d9fe8;
+  pointer-events:none;
+}
+
+
+/* 0.9.09 — Palmarès: use more horizontal space and enlarge podium portraits */
+.io-statistics .io-stats-ranking {
+  width: min(94vw, 1220px) !important;
+  max-width: 1220px !important;
+}
+.io-statistics .io-stats-ranking-toggle {
+  width: min(94vw, 1220px) !important;
+  max-width: 1220px !important;
+}
+.io-statistics .io-stats-podium {
+  width: min(94vw, 1020px) !important;
+  max-width: 1020px !important;
+  min-height: 370px !important;
+  gap: clamp(10px, 1.2vw, 20px) !important;
+}
+.io-statistics .io-stats-podium-person {
+  max-width: 320px !important;
+}
+.io-statistics .io-stats-podium-avatar-wrap {
+  width: 150px !important;
+  height: 200px !important;
+  flex-basis: 200px !important;
+}
+.io-statistics .io-stats-podium-avatar {
+  width: 150px !important;
+  height: 200px !important;
+}
+.io-statistics .io-stats-podium-person:nth-child(2) .io-stats-podium-avatar-wrap {
+  width: 166px !important;
+  height: 222px !important;
+  flex-basis: 222px !important;
+}
+.io-statistics .io-stats-podium-person:nth-child(2) .io-stats-podium-avatar {
+  width: 166px !important;
+  height: 222px !important;
+}
+.io-statistics .io-stats-podium-base {
+  font-size: 1.3rem !important;
+}
+.io-statistics .io-stats-ranking-row {
+  min-height: 58px !important;
+  padding: 10px 18px !important;
+  gap: 15px !important;
+  font-size: 1.02rem !important;
+}
+.io-statistics .io-stats-performer-avatar {
+  width: 40px !important;
+  height: 40px !important;
+  object-fit: cover !important;
+}
+.io-statistics .io-stats-ranking-count,
+.io-statistics .io-stats-ranking-o-count {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.io-statistics .io-stats-ranking-o-count {
+  min-width: 54px;
+  color: #b8c5d2;
+  text-align: right;
+  font-size: .94em;
+  font-weight: 700;
+}
+@media (max-width: 700px) {
+  .io-statistics .io-stats-ranking {
+    width: 100% !important;
+  }
+  .io-statistics .io-stats-ranking-toggle {
+    width: 100% !important;
+  }
+  .io-statistics .io-stats-podium {
+    width: 100% !important;
+    min-height: 270px !important;
+    gap: 5px !important;
+  }
+  .io-statistics .io-stats-podium-avatar-wrap,
+  .io-statistics .io-stats-podium-avatar {
+    width: 88px !important;
+    height: 118px !important;
+  }
+  .io-statistics .io-stats-podium-person:nth-child(2) .io-stats-podium-avatar-wrap,
+  .io-statistics .io-stats-podium-person:nth-child(2) .io-stats-podium-avatar {
+    width: 98px !important;
+    height: 132px !important;
+  }
+  .io-statistics .io-stats-ranking-row {
+    gap: 8px !important;
+    padding: 8px 9px !important;
+    font-size: .9rem !important;
+  }
+  .io-statistics .io-stats-performer-avatar {
+    width: 32px !important;
+    height: 32px !important;
+  }
+  .io-statistics .io-stats-ranking-o-count {
+    min-width: auto;
+    font-size: .82em;
+  }
+}
+
+
+/* 0.9.10 — Palmarès: narrower podium blocks with tighter spacing */
+.io-statistics .io-stats-podium {
+  width: min(94vw, 840px) !important;
+  max-width: 840px !important;
+  gap: 8px !important;
+}
+.io-statistics .io-stats-podium-person {
+  max-width: 270px !important;
+}
+@media (max-width: 700px) {
+  .io-statistics .io-stats-podium {
+    width: 100% !important;
+    gap: 4px !important;
+  }
+  .io-statistics .io-stats-podium-person {
+    max-width: none !important;
+  }
+}
+
+
+/* 0.9.11 — Monthly overview aligned to the same centered width as the ranking */
+.io-statistics .io-stats-month-overview {
+  width: min(94vw, 1220px) !important;
+  max-width: 1220px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr) !important;
+  align-items: center !important;
+  justify-items: stretch !important;
+  box-sizing: border-box;
+}
+.io-statistics .io-stats-month-overview .io-stats-calendar-wrap {
+  width: 100% !important;
+  max-width: 580px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+.io-statistics .io-stats-month-overview .io-stats-podium {
+  width: 100% !important;
+  max-width: 840px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  justify-content: center !important;
+  padding-left: 0 !important;
+}
+@media (max-width: 900px) {
+  .io-statistics .io-stats-month-overview {
+    width: min(100%, 620px) !important;
+    max-width: 620px !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .io-statistics .io-stats-month-overview .io-stats-podium {
+    width: 100% !important;
+    max-width: 620px !important;
+  }
+}
+
+
+/* 0.9.12 — Monthly layout: calendar below selectors, podium and ranking centered below */
+.io-statistics .io-stats-month-calendar-section {
+  width: min(94vw, 1220px) !important;
+  max-width: 1220px !important;
+  margin: .5rem auto 1.25rem !important;
+  display: flex !important;
+  justify-content: center !important;
+  box-sizing: border-box;
+}
+.io-statistics .io-stats-month-calendar-section .io-stats-calendar-wrap {
+  width: 100% !important;
+  max-width: 900px !important;
+  margin: 0 auto !important;
+}
+.io-statistics .io-stats-month-calendar-section .io-stats-calendar {
+  width: 100% !important;
+  max-width: 900px !important;
+}
+.io-statistics .io-stats-month-calendar-section .io-stats-calendar-weekbar {
+  width: 100% !important;
+}
+@media (max-width: 700px) {
+  .io-statistics .io-stats-month-calendar-section {
+    width: 100% !important;
+    margin-bottom: .75rem !important;
+  }
+  .io-statistics .io-stats-month-calendar-section .io-stats-calendar-wrap,
+  .io-statistics .io-stats-month-calendar-section .io-stats-calendar {
+    max-width: 100% !important;
+  }
+}
+
+
+/* 0.9.13 — Monthly: align calendar directly under date selectors; isolate centered ranking */
+.io-statistics .io-stats-section > .io-stats-section-heading.io-stats-month-selectors {
+  width: 100% !important;
+  max-width: none !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  justify-content: flex-start !important;
+}
+.io-statistics .io-stats-month-calendar-section {
+  display: block !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin: .5rem 0 1.25rem !important;
+  padding: 0 !important;
+}
+.io-statistics .io-stats-month-calendar-section .io-stats-calendar-wrap {
+  width: min(100%, 580px) !important;
+  max-width: 580px !important;
+  margin: 0 !important;
+}
+.io-statistics .io-stats-month-calendar-section .io-stats-calendar-weekbar,
+.io-statistics .io-stats-month-calendar-section .io-stats-calendar {
+  width: 100% !important;
+  max-width: 580px !important;
+}
+.io-statistics .io-stats-section > .io-stats-podium {
+  display: flex !important;
+  width: min(94vw, 840px) !important;
+  max-width: 840px !important;
+  margin: 1.15rem auto 1.5rem !important;
+  justify-content: center !important;
+}
+.io-statistics .io-stats-section > .io-stats-ranking {
+  width: min(94vw, 1220px) !important;
+  max-width: 1220px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+@media (max-width: 700px) {
+  .io-statistics .io-stats-month-calendar-section .io-stats-calendar-wrap,
+  .io-statistics .io-stats-month-calendar-section .io-stats-calendar-weekbar,
+  .io-statistics .io-stats-month-calendar-section .io-stats-calendar {
+    width: 100% !important;
+    max-width: 580px !important;
+  }
+}
+
+
+
+/* 0.9.16 — Monthly: calendar and podium occupy independent layout layers.
+   The calendar stays anchored below the date selectors; the podium remains
+   centered at a fixed vertical position regardless of the selected month. */
+.io-statistics .io-stats-month-stage {
+  position: relative !important;
+  width: 100% !important;
+  min-height: 470px !important;
+  margin: .5rem 0 1.1rem !important;
+  box-sizing: border-box !important;
+}
+.io-statistics .io-stats-month-stage > .io-stats-month-calendar-section {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  display: block !important;
+  width: min(360px, 28vw) !important;
+  max-width: 360px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  z-index: 1;
+}
+.io-statistics .io-stats-month-stage .io-stats-calendar-wrap,
+.io-statistics .io-stats-month-stage .io-stats-calendar-weekbar,
+.io-statistics .io-stats-month-stage .io-stats-calendar {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+.io-statistics .io-stats-month-stage .io-stats-calendar {
+  grid-template-rows: repeat(6, minmax(0, 1fr)) !important;
+}
+.io-statistics .io-stats-month-podium {
+  position: absolute !important;
+  top: 0 !important;
+  left: 50% !important;
+  width: min(840px, 94vw) !important;
+  max-width: 840px !important;
+  transform: translateX(-50%) !important;
+  display: flex !important;
+  justify-content: center !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.io-statistics .io-stats-month-podium > .io-stats-podium {
+  width: 100% !important;
+  max-width: 840px !important;
+  margin: 0 auto !important;
+}
+.io-statistics .io-stats-section > .io-stats-subheading,
+.io-statistics .io-stats-section > .io-stats-ranking {
+  width: min(94vw, 1220px) !important;
+  max-width: 1220px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+@media (max-width: 1050px) {
+  .io-statistics .io-stats-month-stage {
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 1.5rem !important;
+  }
+  .io-statistics .io-stats-month-stage > .io-stats-month-calendar-section {
+    position: relative !important;
+    inset: auto !important;
+    width: min(100%, 580px) !important;
+    max-width: 580px !important;
+  }
+  .io-statistics .io-stats-month-podium {
+    position: relative !important;
+    inset: auto !important;
+    width: min(100%, 840px) !important;
+    max-width: 840px !important;
+    transform: none !important;
+  }
+  .io-statistics .io-stats-month-stage .io-stats-calendar-wrap,
+  .io-statistics .io-stats-month-stage .io-stats-calendar-weekbar,
+  .io-statistics .io-stats-month-stage .io-stats-calendar {
+    width: 100% !important;
+    max-width: 580px !important;
+  }
+}
+@media (max-width: 700px) {
+  .io-statistics .io-stats-month-stage { gap: 1rem !important; }
+  .io-statistics .io-stats-month-podium { width: 100% !important; }
+  .io-statistics .io-stats-section > .io-stats-subheading,
+  .io-statistics .io-stats-section > .io-stats-ranking { width: 100% !important; }
+}
+
+
+/* 0.9.17 — Align Monthly, Yearly and All Time rankings consistently.
+   The Monthly calendar keeps its own fixed footprint; the podium remains
+   centered independently, and the ranking follows at the same visual gap
+   as the other periods. */
+.io-statistics .io-stats-month-stage {
+  min-height: 390px !important;
+}
+.io-statistics .io-stats-section > .io-stats-ranking {
+  width: min(94vw, 1220px) !important;
+  max-width: 1220px !important;
+  margin: 0 auto 1rem !important;
+}
+.io-statistics .io-stats-section > .io-stats-podium {
+  margin-bottom: 1.5rem !important;
+}
+.io-statistics .io-stats-month-stage + .io-stats-ranking {
+  margin-top: 0 !important;
+}
+
+
+/* 0.9.18 — Monthly calendar: wider cells, no decorative empty date slots.
+   Keep the calendar anchored independently from the centered podium. */
+.io-statistics .io-stats-month-stage {
+  min-height: 470px !important;
+}
+.io-statistics .io-stats-month-stage > .io-stats-month-calendar-section {
+  width: min(460px, 38vw) !important;
+  max-width: 460px !important;
+}
+.io-statistics .io-stats-month-stage .io-stats-calendar-wrap,
+.io-statistics .io-stats-month-stage .io-stats-calendar-weekbar,
+.io-statistics .io-stats-month-stage .io-stats-calendar {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+.io-statistics .io-stats-month-stage .io-stats-calendar {
+  grid-template-rows: none !important;
+  grid-auto-rows: minmax(0, 1fr) !important;
+}
+.io-statistics .io-stats-month-stage .io-stats-day {
+  aspect-ratio: 1 / 1;
+}
+.io-statistics .io-stats-month-stage .io-stats-day-empty {
+  display: none !important;
+}
+@media (max-width: 1050px) {
+  .io-statistics .io-stats-month-stage > .io-stats-month-calendar-section {
+    width: min(100%, 580px) !important;
+    max-width: 580px !important;
+  }
+}
+
+
+/* 0.9.19 — Monthly: match the vertical podium-to-ranking gap used by Yearly and All Time.
+   The calendar is absolutely positioned, so it does not need to determine this
+   stage's height. Keep enough room for the podium, but remove the excess blank
+   space before the ranking. */
+.io-statistics .io-stats-month-stage {
+  min-height: 405px !important;
 }

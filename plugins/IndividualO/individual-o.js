@@ -41,10 +41,220 @@
     return payload.data;
   };
 
+  // Distinctions Yearly / Monthly : conservées dans la configuration serveur
+  // du plugin pour éviter tout recalcul ou requête de classement sur les fiches.
+  const PERFORMER_AWARDS_KEY = 'performer_awards_v1';
+  let performerAwardsCache = null;
+  let performerAwardsLoadPromise = null;
+  let performerAwardsRenderToken = 0;
+
+  async function loadPerformerAwards(force) {
+    if (!force && performerAwardsCache !== null) return performerAwardsCache;
+    if (!force && performerAwardsLoadPromise) return performerAwardsLoadPromise;
+    performerAwardsLoadPromise = (async () => {
+      const data = await gql(`{ configuration { plugins } }`);
+      const plugins = data && data.configuration && data.configuration.plugins;
+      const config = getIndividualOPluginConfig(plugins);
+      const raw = config && config[PERFORMER_AWARDS_KEY];
+      let awards = [];
+      if (raw != null && raw !== '') {
+        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (!Array.isArray(parsed)) throw new Error('Le registre des distinctions est invalide.');
+        awards = parsed.filter(item => item && item.performer_id != null &&
+          (item.scope === 'year' || item.scope === 'month') &&
+          Number(item.rank) >= 1 && Number(item.rank) <= 3 && typeof item.period === 'string');
+      }
+      performerAwardsCache = awards;
+      return awards;
+    })();
+    try { return await performerAwardsLoadPromise; }
+    finally { performerAwardsLoadPromise = null; }
+  }
+
+  async function savePerformerAwards(awards) {
+    const data = await gql(`{ configuration { plugins } }`);
+    const plugins = data && data.configuration && data.configuration.plugins;
+    const current = getIndividualOPluginConfig(plugins);
+    const config = current && typeof current === 'object' ? current : {};
+    const merged = Object.assign({}, config, { [PERFORMER_AWARDS_KEY]: awards });
+    await gql(`mutation IndividualOSavePerformerAwards($input: Map!) {
+      configurePlugin(plugin_id: "IndividualO", input: $input)
+    }`, { input: merged });
+    const verify = await gql(`{ configuration { plugins } }`);
+    const verifyPlugins = verify && verify.configuration && verify.configuration.plugins;
+    const savedConfig = getIndividualOPluginConfig(verifyPlugins);
+    const savedRaw = savedConfig && savedConfig[PERFORMER_AWARDS_KEY];
+    let savedNormalized = null;
+    try { savedNormalized = normalizeAwardRows(savedRaw); } catch (_) {}
+    const expectedNormalized = normalizeAwardRows(awards);
+    if (!savedNormalized || JSON.stringify(savedNormalized) !== JSON.stringify(expectedNormalized)) {
+      throw new Error('Stash a accepté la commande, mais la relecture de la configuration ne retrouve pas les distinctions enregistrées. Vérifie la configuration du plugin et réessaie.');
+    }
+    performerAwardsCache = Array.isArray(savedRaw) ? savedRaw : JSON.parse(savedRaw);
+    performerAwardsLoadPromise = null;
+    return performerAwardsCache;
+  }
+
+  function awardPeriodLabel(item) {
+    if (item.scope === 'year') return `Année ${item.period}`;
+    const parts = item.period.split('-');
+    const month = Number(parts[1]);
+    const names = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+    return `${names[month - 1] || item.period} ${parts[0]}`;
+  }
+
+  function openPerformerAwards(performerId, awards) {
+    closeModal();
+    const mine = awards.filter(item => String(item.performer_id) === String(performerId));
+    const yearly = mine.filter(item => item.scope === 'year').sort((a, b) => b.period.localeCompare(a.period) || Number(a.rank) - Number(b.rank));
+    const monthly = mine.filter(item => item.scope === 'month').sort((a, b) => b.period.localeCompare(a.period) || Number(a.rank) - Number(b.rank));
+    const medalFor = rank => Number(rank) === 1 ? '🥇' : Number(rank) === 2 ? '🥈' : '🥉';
+    const rankLabel = rank => Number(rank) === 1 ? '1re place' : `${rank}e place`;
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'individual-o-modal-backdrop';
+    backdrop.className = 'individual-o-backdrop';
+    const modal = document.createElement('section');
+    modal.className = 'individual-o-modal individual-o-awards-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Palmarès des distinctions Individual O');
+
+    const header = document.createElement('header');
+    header.className = 'individual-o-header';
+    const heading = document.createElement('div');
+    heading.innerHTML = '<div class="individual-o-kicker">INDIVIDUAL O</div><h2>Palmarès</h2>';
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'individual-o-close';
+    close.setAttribute('aria-label', 'Fermer');
+    close.textContent = '×';
+    header.append(heading, close);
+
+    const content = document.createElement('div');
+    content.className = 'individual-o-content';
+    const summary = document.createElement('div');
+    summary.className = 'individual-o-scene-title';
+    summary.textContent = `${mine.length} distinction${mine.length > 1 ? 's' : ''} obtenue${mine.length > 1 ? 's' : ''}`;
+    content.appendChild(summary);
+
+    const addSection = (title, items, emptyLabel) => {
+      const section = document.createElement('section');
+      section.className = 'individual-o-award-detail-section';
+      const h3 = document.createElement('h3');
+      h3.textContent = title;
+      section.appendChild(h3);
+      if (!items.length) {
+        const empty = document.createElement('p');
+        empty.className = 'individual-o-empty';
+        empty.textContent = emptyLabel;
+        section.appendChild(empty);
+      } else {
+        items.forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'individual-o-award-detail-row';
+          const medal = document.createElement('span');
+          medal.className = 'individual-o-award-detail-medal';
+          medal.textContent = medalFor(item.rank);
+          const info = document.createElement('div');
+          info.className = 'individual-o-award-detail-info';
+          const period = document.createElement('strong');
+          period.textContent = awardPeriodLabel(item);
+          const rank = document.createElement('span');
+          rank.textContent = rankLabel(item.rank);
+          info.append(period, rank);
+          row.append(medal, info);
+          section.appendChild(row);
+        });
+      }
+      content.appendChild(section);
+    };
+
+    addSection('🏆 Classements annuels', yearly, 'Aucune distinction annuelle.');
+    addSection('🗓️ Classements mensuels', monthly, 'Aucune distinction mensuelle.');
+    modal.append(header, content);
+    backdrop.appendChild(modal);
+    document.body.appendChild(backdrop);
+    close.addEventListener('click', closeModal);
+    backdrop.addEventListener('click', event => { if (event.target === backdrop) closeModal(); });
+    const onKeyDown = event => {
+      if (event.key === 'Escape' && document.getElementById('individual-o-modal-backdrop') === backdrop) closeModal();
+    };
+    document.addEventListener('keydown', onKeyDown, { once: true });
+  }
+
+  function renderPerformerAwards(performerId) {
+    const token = ++performerAwardsRenderToken;
+    const host = findPerformerCounterHost();
+    if (!host) return;
+
+    loadPerformerAwards(false).then(awards => {
+      if (token !== performerAwardsRenderToken || !host.isConnected || currentPerformerId() !== performerId) return;
+      const mine = awards.filter(item => String(item.performer_id) === String(performerId));
+      const signature = JSON.stringify(mine.map(item => ({
+        scope: item.scope, period: item.period, rank: Number(item.rank)
+      })).sort((a, b) => a.scope.localeCompare(b.scope) || a.period.localeCompare(b.period) || a.rank - b.rank));
+      let wrap = host.querySelector('.individual-o-performer-awards');
+
+      if (!mine.length) {
+        if (wrap) wrap.remove();
+        return;
+      }
+
+      if (!wrap) {
+        wrap = document.createElement('span');
+        wrap.className = 'individual-o-performer-awards';
+        wrap.setAttribute('aria-label', 'Distinctions Individual O');
+      }
+      if (wrap.dataset.signature === signature && wrap.querySelector('button')) {
+        const counter = host.querySelector('#individual-o-performer-counter');
+        if (counter && counter.nextElementSibling !== wrap) counter.after(wrap);
+        return;
+      }
+
+      wrap.replaceChildren();
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'individual-o-awards-launcher';
+      button.innerHTML = '<span class="individual-o-awards-launcher-icon" aria-hidden="true">🏅</span><strong>' + mine.length + '</strong>';
+      button.title = 'Consulter toutes les distinctions annuelles et mensuelles';
+      button.setAttribute('aria-label', `Consulter les ${mine.length} distinctions Individual O`);
+      button.addEventListener('click', () => openPerformerAwards(performerId, awards));
+      wrap.appendChild(button);
+      wrap.dataset.signature = signature;
+      const counter = host.querySelector('#individual-o-performer-counter');
+      if (counter) counter.after(wrap);
+      else host.appendChild(wrap);
+    }).catch(error => console.warn('[Individual O] Impossible de charger les distinctions du performer.', error));
+  }
 
   // Stash identifies a plugin by the basename of its YAML file. This plugin's
   // manifest is IndividualO.yml, so its settings live under configuration.plugins.IndividualO.
   const SETTINGS_PLUGIN_ID = 'IndividualO';
+
+  function getIndividualOPluginConfig(plugins) {
+    if (!plugins || typeof plugins !== 'object') return {};
+    // Selon la version de Stash, la clé exposée dans configuration.plugins
+    // peut reprendre le nom du fichier YAML ou son identifiant normalisé.
+    return plugins[SETTINGS_PLUGIN_ID] || plugins[PLUGIN_ID] || {};
+  }
+
+  function normalizeAwardRows(value) {
+    const parsed = typeof value === 'string' ? JSON.parse(value) : value;
+    if (!Array.isArray(parsed)) return null;
+    return parsed.map(item => ({
+      performer_id: String(item.performer_id),
+      performer_name: String(item.performer_name || ''),
+      scope: String(item.scope),
+      period: String(item.period),
+      rank: Number(item.rank)
+    })).sort((a, b) =>
+      a.scope.localeCompare(b.scope) ||
+      a.period.localeCompare(b.period) ||
+      a.rank - b.rank ||
+      a.performer_id.localeCompare(b.performer_id)
+    );
+  }
   const SIDEBAR_ACTIONS_SETTING = 'hideSidebarActions';
   const CLASSIC_SCENE_SYNC_SETTING = 'syncClassicSceneO';
   const CLASSIC_IMAGE_SYNC_SETTING = 'syncClassicImageO';
@@ -54,6 +264,8 @@
   const PROMPT_MARKER_CREATION_SETTING = 'promptMarkerCreation';
   const NEW_MARKER_TITLE_SETTING = 'newMarkerTitle';
   const NEW_MARKER_PRIMARY_TAG_SETTING = 'newMarkerPrimaryTag';
+  const MARKER_SELECTION_MODE_SETTING = 'markerSelectionMode';
+  const DEFAULT_MARKER_SELECTION_MODE = 'tag';
 
   const DEFAULT_ON_SETTINGS = [
     PROMPT_MARKER_CREATION_SETTING,
@@ -82,6 +294,13 @@
           }
         });
 
+        // The marker picker defaults to tag filtering. This keeps the list
+        // focused while allowing markers to keep any native title.
+        if (!Object.prototype.hasOwnProperty.call(config, MARKER_SELECTION_MODE_SETTING)) {
+          merged[MARKER_SELECTION_MODE_SETTING] = DEFAULT_MARKER_SELECTION_MODE;
+          changed = true;
+        }
+
         if (changed) {
           await gql(`mutation IndividualOInitializeDefaultSettings($input: Map!) {
             configurePlugin(plugin_id: "IndividualO", input: $input)
@@ -97,6 +316,7 @@
   let markerCreationPromptEnabled = false;
   let newMarkerTitle = '';
   let newMarkerPrimaryTag = '';
+  let markerSelectionMode = DEFAULT_MARKER_SELECTION_MODE;
   let markerSettingsReadAt = 0;
   let markerSettingsPromise = null;
 
@@ -115,14 +335,17 @@
         markerCreationPromptEnabled = promptValue === true || promptValue === 1 || String(promptValue).toLowerCase() === 'true' || String(promptValue) === '1';
         const createTitle = String(config[NEW_MARKER_TITLE_SETTING] ?? '').trim();
         const primaryTag = String(config[NEW_MARKER_PRIMARY_TAG_SETTING] ?? '').trim();
+        const selectionMode = String(config[MARKER_SELECTION_MODE_SETTING] ?? DEFAULT_MARKER_SELECTION_MODE).trim().toLowerCase();
         newMarkerTitle = createTitle;
         newMarkerPrimaryTag = primaryTag;
+        markerSelectionMode = ['title', 'tag', 'all'].includes(selectionMode) ? selectionMode : DEFAULT_MARKER_SELECTION_MODE;
       } catch (error) {
         // Fail safely: do not offer marker creation when settings cannot be read.
         console.warn('[Individual O] Lecture des paramètres de marqueurs impossible ; création automatique désactivée.', error);
         markerCreationPromptEnabled = false;
         newMarkerTitle = '';
         newMarkerPrimaryTag = '';
+        markerSelectionMode = DEFAULT_MARKER_SELECTION_MODE;
       }
       markerSettingsReadAt = Date.now();
     })();
@@ -445,8 +668,10 @@
           try {
             return await loadImage(imageId);
           } catch (imageError) {
-            console.warn('[Individual O] Impossible de charger une image indexée pour le tri des performers :', imageId, imageError);
-            await updateIndividualImageIndex(imageId, false);
+            // Une erreur de lecture (réseau, GraphQL, timeout ou image temporairement
+            // inaccessible) ne prouve pas que l'image a été supprimée. Ne jamais
+            // retirer son identifiant de l'index sur la seule base d'un échec de lecture.
+            console.warn('[Individual O] Impossible de charger temporairement une image indexée pour le tri des performers ; son identifiant est conservé :', imageId, imageError);
             return null;
           }
         }));
@@ -1070,7 +1295,7 @@
       const match = markerIdFromPreviewURL(getMediaURL(media));
       if (!match || String(match.sceneId) !== sceneKey) return;
       const marker = markersById.get(String(match.markerId));
-      if (!marker || String(marker.title || '').trim().toLocaleLowerCase() !== newMarkerTitle.toLocaleLowerCase()) return;
+      if (!marker || !markerMatchesSelection(marker)) return;
 
       const host = media.closest('.wall-item, .marker-card, .scene-marker-card, .scene-marker-preview, .marker-preview, [class*="marker-card"]') || media.parentElement;
       if (!host) return;
@@ -1151,20 +1376,17 @@
       }
       rows.forEach(row => {
         const existingBadge = row.querySelector('.individual-o-marker-count');
-        const titleButton = Array.from(row.querySelectorAll('.row button')).find(button =>
-          String(button.textContent || '').trim().toLocaleLowerCase() === newMarkerTitle.toLocaleLowerCase()
+        const timeNode = row.querySelector('.d-flex > div');
+        const displayedTime = timeNode ? parseDisplayedMarkerTime(timeNode.textContent) : null;
+        const marker = (scene.scene_markers || []).find(item =>
+          markerMatchesSelection(item) && Number.isFinite(Number(item.seconds)) &&
+          (displayedTime == null || Math.abs(Number(item.seconds) - displayedTime) < 1)
         );
-        if (!titleButton) {
+        if (!marker) {
           if (existingBadge) existingBadge.remove();
           return;
         }
-        const timeNode = row.querySelector('.d-flex > div');
-        const displayedTime = timeNode ? parseDisplayedMarkerTime(timeNode.textContent) : null;
-        const marker = (scene.scene_markers || []).find(item => {
-          if (String(item.title || '').trim().toLocaleLowerCase() !== newMarkerTitle.toLocaleLowerCase()) return false;
-          return displayedTime == null || Math.abs(Number(item.seconds) - displayedTime) < 1;
-        });
-        const count = marker ? (counts.get(String(marker.id)) || 0) : 0;
+        const count = counts.get(String(marker.id)) || 0;
         if (!count) {
           if (existingBadge) existingBadge.remove();
           return;
@@ -1179,8 +1401,8 @@
         badge.className = 'individual-o-marker-count';
         badge.innerHTML = individualOIconHTML() + '<strong>' + label + '</strong>';
         badge.title = count + ' attribution(s) O individuel associée(s) à ce marqueur';
-        const editButton = Array.from(row.querySelectorAll('.row button')).find(button => button !== titleButton);
-        (editButton || titleButton).insertAdjacentElement('afterend', badge);
+        const rowButton = row.querySelector('.row button');
+        if (rowButton) rowButton.insertAdjacentElement('afterend', badge);
       });
     } catch (error) {
       console.error('[Individual O] Impossible de compter les O associés aux marqueurs.', error);
@@ -1288,9 +1510,13 @@
       const imageLauncher = document.getElementById('individual-o-image-header-launcher');
       if (imageLauncher) imageLauncher.remove();
       if (performerId) {
-        if (performerId === lastPerformerId && document.getElementById('individual-o-performer-counter')) return;
+        if (performerId === lastPerformerId && document.getElementById('individual-o-performer-counter')) {
+          renderPerformerAwards(performerId);
+          return;
+        }
         lastPerformerId = performerId;
         renderPerformerCounter(performerId);
+        renderPerformerAwards(performerId);
       } else {
         lastPerformerId = null;
         removePerformerCounter();
@@ -1733,7 +1959,7 @@
   async function loadPerformerHistory(performerId) {
     const sceneData = await gql(`query IndividualOPerformerScenes($performerId: ID!) {
       findScenes(scene_filter: { performers: { value: [$performerId], modifier: INCLUDES } }, filter: { per_page: -1 }) {
-        scenes { id title date custom_fields scene_markers { id title seconds } }
+        scenes { id title date custom_fields scene_markers { id title seconds primary_tag { id name } tags { id name } } }
       }
     }`, { performerId });
     let imageData = null;
@@ -2012,7 +2238,7 @@
       findScene(id: $id) {
         id title custom_fields o_history
         performers { id name }
-        scene_markers { id title seconds }
+        scene_markers { id title seconds primary_tag { id name } tags { id name } }
       }
     }`, { id: sceneId });
     if (!data || !data.findScene) throw new Error('Scène introuvable.');
@@ -2136,7 +2362,7 @@
 
   async function loadImage(imageId) {
     const data = await gql(`query IndividualOImage($id: ID!) {
-      findImage(id: $id) { id title date custom_fields performers { id name } }
+      findImage(id: $id) { id title date custom_fields performers { id name image_path favorite rating100 } }
     }`, { id: imageId });
     if (!data || !data.findImage) throw new Error('Image introuvable.');
     const image = data.findImage;
@@ -2203,13 +2429,37 @@
     else actionGroup.appendChild(button);
   }
 
+  function markerMatchesSelection(marker) {
+    if (!marker) return false;
+    if (markerSelectionMode === 'all') return true;
+    if (markerSelectionMode === 'title') {
+      return Boolean(newMarkerTitle) && String(marker.title || '').trim().toLocaleLowerCase() === newMarkerTitle.toLocaleLowerCase();
+    }
+    const configuredTag = newMarkerPrimaryTag.replace(/^#/, '').trim().toLocaleLowerCase();
+    if (!configuredTag) return false;
+    const names = [marker.primary_tag && marker.primary_tag.name]
+      .concat((Array.isArray(marker.tags) ? marker.tags : []).map(tag => tag && tag.name))
+      .filter(Boolean)
+      .map(name => String(name).trim().replace(/^#/, '').toLocaleLowerCase());
+    return names.includes(configuredTag);
+  }
+
+  function markerSelectionDescription() {
+    if (markerSelectionMode === 'all') return ioIsFrench ? 'tous les marqueurs' : 'all markers';
+    if (markerSelectionMode === 'title') return '« ' + (newMarkerTitle || '—') + ' »';
+    return 'tag « ' + (newMarkerPrimaryTag || '—') + ' »';
+  }
+
   function findSploogeMarker(scene, timestamp) {
+    // In 'all' mode, markers are shown for explicit manual selection only.
+    // Never auto-associate an arbitrary nearby marker.
+    if (markerSelectionMode === 'all') return null;
     if (timestamp == null || !Number.isFinite(Number(timestamp))) return null;
     const markers = (scene && scene.scene_markers) || [];
     const matches = markers.filter(marker => {
-      const titleMatches = String(marker.title || '').trim().toLocaleLowerCase() === newMarkerTitle.toLocaleLowerCase();
+      const selectionMatches = markerMatchesSelection(marker);
       const seconds = Number(marker.seconds);
-      return titleMatches && Number.isFinite(seconds) && Math.abs(seconds - Number(timestamp)) <= MARKER_TOLERANCE_SECONDS;
+      return selectionMatches && Number.isFinite(seconds) && Math.abs(seconds - Number(timestamp)) <= MARKER_TOLERANCE_SECONDS;
     });
     if (!matches.length) return null;
     matches.sort((a, b) => Math.abs(Number(a.seconds) - Number(timestamp)) - Math.abs(Number(b.seconds) - Number(timestamp)));
@@ -2217,6 +2467,18 @@
   }
 
   function applyMarkerAssociation(entry, scene) {
+    if (markerSelectionMode === 'all') {
+      // In all mode, selection is always explicit. Preserve any existing
+      // marker_id when an entry's date/timestamp is edited.
+      const existing = entry.marker_id
+        ? ((scene && scene.scene_markers) || []).find(item => String(item.id) === String(entry.marker_id))
+        : null;
+      if (existing) {
+        entry.marker_title = existing.title || entry.marker_title || '';
+        entry.marker_seconds = Number(existing.seconds);
+      }
+      return existing || null;
+    }
     const marker = findSploogeMarker(scene, entry.timestamp);
     if (marker) {
       entry.marker_id = String(marker.id);
@@ -2252,6 +2514,57 @@
     });
     if (!result || !result.sceneMarkerCreate) throw new Error('Stash n’a pas confirmé la création du marqueur « ' + newMarkerTitle + ' ».');
     return result.sceneMarkerCreate;
+  }
+
+  // Optional interoperability with Advanced Marker Studio (AMS).
+  // AMS 0.6.16 stores markerMeta in Stash plugin configuration, not localStorage.
+  // We only write to AMS when its plugin configuration already exists. This keeps
+  // Individual O fully independent when AMS is not installed.
+  async function associatePerformersWithAMSMarker(markerId, performerIds) {
+    try {
+      if (markerId == null || !Array.isArray(performerIds) || !performerIds.length) return false;
+
+      const configData = await gql(`query IndividualOReadAMSConfig {
+        configuration { plugins }
+      }`);
+      const plugins = configData && configData.configuration && configData.configuration.plugins;
+      if (!plugins || !Object.prototype.hasOwnProperty.call(plugins, 'advanced-marker-studio')) {
+        return false;
+      }
+
+      const amsConfig = plugins['advanced-marker-studio'] || {};
+      let markerMeta = {};
+      const rawMeta = amsConfig.markerMeta;
+      if (rawMeta != null && rawMeta !== '') {
+        markerMeta = typeof rawMeta === 'string' ? JSON.parse(rawMeta) : rawMeta;
+      }
+      if (!markerMeta || typeof markerMeta !== 'object' || Array.isArray(markerMeta)) {
+        console.warn('[Individual O] Métadonnées AMS invalides : association ignorée.');
+        return false;
+      }
+
+      const key = String(markerId);
+      const current = markerMeta[key] && typeof markerMeta[key] === 'object' && !Array.isArray(markerMeta[key])
+        ? markerMeta[key]
+        : {};
+      const existingIds = Array.isArray(current.performerIds) ? current.performerIds.map(String) : [];
+      const mergedIds = [...new Set([...existingIds, ...performerIds.map(String).filter(Boolean)])];
+      const nextMarkerMeta = {
+        ...markerMeta,
+        [key]: { ...current, performerIds: mergedIds }
+      };
+
+      // Preserve every existing AMS setting; only replace its markerMeta field.
+      const nextConfig = { ...amsConfig, markerMeta: JSON.stringify(nextMarkerMeta) };
+      await gql(`mutation IndividualOSaveAMSMarkerMeta($input: Map!) {
+        configurePlugin(plugin_id: "advanced-marker-studio", input: $input)
+      }`, { input: nextConfig });
+      return true;
+    } catch (error) {
+      // Optional integration: never block or roll back the Individual O entry.
+      console.warn('[Individual O] Association AMS ignorée (intégration facultative) :', error);
+      return false;
+    }
   }
 
   // Serialize writes per entity inside this browser instance. This prevents
@@ -2302,6 +2615,12 @@
     return new Intl.DateTimeFormat('fr-FR', {
       dateStyle: 'short', timeStyle: 'short'
     }).format(date);
+  }
+
+  function formatDateOnly(iso) {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return iso;
+    return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short' }).format(date);
   }
 
   function closeModal() {
@@ -2401,14 +2720,20 @@
       const performers = scene.performers || [];
       const names = Object.fromEntries(performers.map(p => [String(p.id), p.name]));
       const sploogeMarkers = (scene.scene_markers || []).filter(marker =>
-        String(marker.title || '').trim().toLocaleLowerCase() === newMarkerTitle.toLocaleLowerCase() &&
-        Number.isFinite(Number(marker.seconds))
+        markerMatchesSelection(marker) && Number.isFinite(Number(marker.seconds))
       ).sort((a, b) => Number(a.seconds) - Number(b.seconds));
       const markerChoices = sploogeMarkers.length ? sploogeMarkers.map(marker =>
-        '<label class="individual-o-marker-choice"><input type="radio" name="individual-o-marker-choice" value="' + escapeHTML(marker.id) + '"><img src="/scene/' + encodeURIComponent(sceneId) + '/scene_marker/' + encodeURIComponent(marker.id) + '/screenshot" alt=""><span><strong>' + escapeHTML(newMarkerTitle) + '</strong><small>' + escapeHTML(formatTimestamp(Number(marker.seconds))) + '</small></span></label>'
-      ).join('') : '<p class="individual-o-empty">Aucun marqueur « ' + escapeHTML(newMarkerTitle) + ' » dans cette scène. Tu peux tout de même enregistrer un O sans marqueur.</p>';
+        '<label class="individual-o-marker-choice"><input type="radio" name="individual-o-marker-choice" value="' + escapeHTML(marker.id) + '"><img src="/scene/' + encodeURIComponent(sceneId) + '/scene_marker/' + encodeURIComponent(marker.id) + '/screenshot" alt=""><span><strong>' + escapeHTML(marker.title || (ioIsFrench ? 'Marqueur sans titre' : 'Untitled marker')) + '</strong><small>' + escapeHTML(formatTimestamp(Number(marker.seconds))) + '</small></span></label>'
+      ).join('') : '<p class="individual-o-empty">' + (ioIsFrench
+        ? 'Aucun marqueur correspondant à ' + escapeHTML(markerSelectionDescription()) + ' dans cette scène. Tu peux tout de même enregistrer un O sans marqueur.'
+        : 'No marker matching ' + escapeHTML(markerSelectionDescription()) + ' in this scene. You can still record an O without a marker.') + '</p>';
+      const markerPickerTitle = markerSelectionMode === 'title'
+        ? (ioIsFrench ? 'Choisir le marqueur ' : 'Choose marker ') + newMarkerTitle
+        : markerSelectionMode === 'tag'
+          ? (ioIsFrench ? 'Marqueurs avec le tag ' : 'Markers with tag ') + newMarkerPrimaryTag
+          : (ioIsFrench ? 'Choisir un marqueur' : 'Choose a marker');
       content.innerHTML = '<div class="individual-o-scene-title">' + escapeHTML(scene.title || ('Scène #' + scene.id)) + '</div>' +
-        '<div class="individual-o-marker-section"><div class="individual-o-section-title">' + (ioIsFrench ? 'Choisir le marqueur ' : 'Choose marker ') + escapeHTML(newMarkerTitle) + '</div>' +
+        '<div class="individual-o-marker-section"><div class="individual-o-section-title">' + escapeHTML(markerPickerTitle) + '</div>' +
         '<div class="individual-o-marker-choices">' + markerChoices + '</div></div>' +
         '<div class="individual-o-classic-date"><label for="individual-o-classic-o-select">Date de l’O individuel</label>' +
         '<select id="individual-o-classic-o-select" class="individual-o-classic-o-select">' +
@@ -2493,10 +2818,12 @@
             ? (fresh.scene.scene_markers || []).find(marker => String(marker.id) === String(selectedMarkerId))
             : null;
           if (selectedMarkerId && !selectedMarker) throw new Error('Le marqueur sélectionné est introuvable. Recharge la fenêtre.');
+          let markerCreatedForThisEntry = false;
           if (!selectedMarker && createMarkerAtCurrentTime) {
             const currentTime = currentPlaybackTime();
             if (currentTime == null) throw new Error('Impossible de récupérer la position actuelle de la vidéo. Aucun marqueur n’a été créé.');
             selectedMarker = await createSploogeMarker(sceneId, currentTime);
+            markerCreatedForThisEntry = true;
           }
           const newEntry = {
             id: makeId(), date: selectedDate.toISOString(), performer_ids: selected,
@@ -2512,6 +2839,12 @@
           }
           entries.unshift(newEntry);
           await saveHistory(sceneId, entries);
+
+          // Add the selected performers to AMS metadata only for a marker created here.
+          // Failure is non-fatal and never rolls back or blocks the Individual O entry.
+          if (markerCreatedForThisEntry && selectedMarker) {
+            associatePerformersWithAMSMarker(selectedMarker.id, selected);
+          }
 
           // Lorsque « Maintenant » est sélectionné, créer aussi l'événement
           // O natif Stash avec exactement le même timestamp que l'entrée individuelle.
@@ -2553,17 +2886,25 @@
           content.querySelector('.individual-o-count').textContent = entries.length;
           content.querySelector('.individual-o-history').innerHTML = renderHistory(entries, names, null, sceneId);
           if (classicOCreationError) {
-            status.textContent = 'O individuel enregistré, mais la création de l’O classique a échoué : ' +
-              (classicOCreationError.message || 'erreur GraphQL inconnue') + '.';
+            status.textContent = ioIsFrench
+              ? 'O individuel enregistré, mais la création de l’O classique a échoué : ' + (classicOCreationError.message || 'erreur GraphQL inconnue') + '.'
+              : 'Individual O recorded, but classic O creation failed: ' + (classicOCreationError.message || 'unknown GraphQL error') + '.';
             status.className = 'individual-o-status is-error';
           } else if (syncClassicSceneO) {
-            status.textContent = 'O individuel et O classique enregistrés à la même date et heure.' +
-              (selectedMarker ? ' Marqueur Splooge : ' + formatTimestamp(selectedMarker.seconds) + '.' : ' Aucun marqueur Splooge associé.');
+            status.textContent = ioIsFrench
+              ? 'O individuel et O classique enregistrés à la même date et heure.' +
+                (selectedMarker ? ' Marqueur Splooge : ' + formatTimestamp(selectedMarker.seconds) + '.' : ' Aucun marqueur Splooge associé.')
+              : 'Individual O and classic O recorded at the same date and time.' +
+                (selectedMarker ? ' Splooge marker: ' + formatTimestamp(selectedMarker.seconds) + '.' : ' No associated Splooge marker.');
             status.className = 'individual-o-status is-success';
           } else {
-            status.textContent = selectedMarker
-              ? 'O enregistré et associé au marqueur Splooge (' + formatTimestamp(selectedMarker.seconds) + ').'
-              : 'O enregistré sans marqueur Splooge associé.';
+            status.textContent = ioIsFrench
+              ? (selectedMarker
+                  ? 'O enregistré et associé au marqueur Splooge (' + formatTimestamp(selectedMarker.seconds) + ').'
+                  : 'O enregistré sans marqueur Splooge associé.')
+              : (selectedMarker
+                  ? 'O recorded and associated with the Splooge marker (' + formatTimestamp(selectedMarker.seconds) + ').'
+                  : 'O recorded without an associated Splooge marker.');
             status.className = 'individual-o-status is-success';
           }
         } catch (error) {
@@ -2619,15 +2960,18 @@
             const fresh = await loadScene(sceneId);
             const target = fresh.history.find(entry => String(entry.id) === String(entryId));
             if (!target) throw new Error('Cette entrée n’existe plus. Recharge la fenêtre.');
+            const previousPerformers = (target.performer_ids || []).map(String);
+            const updatedPerformers = selectedPerformerIds(historyNode, 'data-entry-performer');
             target.date = newDate;
             target.timestamp = newTimestamp;
+            target.performer_ids = updatedPerformers;
             await loadMarkerSettings();
             applyMarkerAssociation(target, fresh.scene);
             await saveHistory(sceneId, fresh.history);
             renderSceneSidebarIndividualHistory(sceneId, true);
             markerCounterCache.delete(String(sceneId));
             scheduleMarkerCounterScan(true);
-            const affected = target.performer_ids || [];
+            const affected = Array.from(new Set(previousPerformers.concat(updatedPerformers)));
             invalidatePerformerHistory(affected);
             refreshPerformerCards(affected);
             historyNode.innerHTML = renderHistory(fresh.history, names, null, sceneId);
@@ -2754,8 +3098,13 @@
           if (!date) { window.alert('Date ou heure invalide.'); return; }
           const fresh = await loadImage(imageId); const target = fresh.history.find(item => String(item.id) === String(id));
           if (!target) return;
-          target.date = date; await saveImageHistory(imageId, fresh.history);
-          invalidatePerformerHistory(target.performer_ids || []); refreshPerformerCards(target.performer_ids || []);
+          const previousPerformers = (target.performer_ids || []).map(String);
+          const updatedPerformers = selectedPerformerIds(host, 'data-image-performer');
+          target.date = date;
+          target.performer_ids = updatedPerformers;
+          await saveImageHistory(imageId, fresh.history);
+          const affected = Array.from(new Set(previousPerformers.concat(updatedPerformers)));
+          invalidatePerformerHistory(affected); refreshPerformerCards(affected);
           host.innerHTML = renderImageHistory(fresh.history, names, null, imageId); return;
         }
         if (remove) {
@@ -2771,13 +3120,31 @@
     } catch (error) { content.innerHTML = '<p class="individual-o-error">Impossible de charger l’image : ' + escapeHTML(error.message) + '</p>'; }
   }
 
+  function renderPerformerAssignmentEditor(entry, names, attributeName) {
+    const current = new Set((entry.performer_ids || []).map(String));
+    const performerIds = Object.keys(names || {});
+    if (!performerIds.length) return '<p class="individual-o-empty">Aucun performeur disponible pour cette entrée.</p>';
+    return '<div class="individual-o-edit-performers"><div class="individual-o-edit-performers-title">Performeurs associés</div>' +
+      '<div class="individual-o-performers">' + performerIds.map(id =>
+        '<label class="individual-o-performer"><input type="checkbox" ' + attributeName + '="' + escapeHTML(id) + '"' +
+        (current.has(String(id)) ? ' checked' : '') + '><span>' + escapeHTML(names[id] || ('Performeur #' + id)) + '</span></label>'
+      ).join('') + '</div></div>';
+  }
+
+  function selectedPerformerIds(container, attributeName) {
+    return Array.from(container.querySelectorAll('input[' + attributeName + ']:checked'))
+      .map(input => String(input.getAttribute(attributeName)));
+  }
+
   function renderImageHistory(history, names, editingId, imageId) {
     if (!history.length) return '<p class="individual-o-empty">Aucun O individuel enregistré.</p>';
     return history.slice().sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map(entry => {
       const id = escapeHTML(entry.id);
       const assigned = (entry.performer_ids || []).map(pid => names[String(pid)] || ('Performeur #' + pid));
       const dateArea = String(entry.id) === String(editingId)
-        ? '<div class="individual-o-history-edit"><input type="datetime-local" data-image-date="' + id + '" value="' + escapeHTML(toLocalDateTimeValue(entry.date)) + '"><button type="button" data-image-save="' + id + '">Enregistrer</button><button type="button" data-image-cancel>Annuler</button></div>'
+        ? '<div class="individual-o-history-edit"><label>Date et heure <input type="datetime-local" data-image-date="' + id + '" value="' + escapeHTML(toLocalDateTimeValue(entry.date)) + '"></label>' +
+          renderPerformerAssignmentEditor(entry, names, 'data-image-performer') +
+          '<button type="button" data-image-save="' + id + '">Enregistrer</button><button type="button" data-image-cancel>Annuler</button></div>'
         : '<div class="individual-o-history-date">' + escapeHTML(formatDate(entry.date)) + '</div>';
       const controls = String(entry.id) === String(editingId) ? '' : '<div class="individual-o-history-actions"><button type="button" class="individual-o-edit" data-image-edit="' + id + '">Modifier</button><button type="button" class="individual-o-delete" data-image-delete="' + id + '">Supprimer</button></div>';
       return '<div class="individual-o-history-row"><img class="individual-o-history-marker-thumb" src="/image/' + encodeURIComponent(imageId) + '/thumbnail" alt=""><div class="individual-o-history-main">' + dateArea + '<div class="individual-o-history-names">' + escapeHTML(assigned.join(', ')) + '</div></div>' + controls + '</div>';
@@ -2826,6 +3193,7 @@
       const dateArea = String(entry.id) === String(editingId)
         ? '<div class="individual-o-date-editor"><label>Date et heure <input type="datetime-local" data-date-input="' + id + '" value="' + escapeHTML(toLocalDateTimeValue(entry.date)) + '"></label>' +
           '<label>Position vidéo (MM:SS ou HH:MM:SS) <input type="text" inputmode="numeric" placeholder="12:34" data-timestamp-input="' + id + '" value="' + escapeHTML(entry.timestamp == null ? '' : formatTimestamp(entry.timestamp)) + '"></label>' +
+          renderPerformerAssignmentEditor(entry, names, 'data-entry-performer') +
           '<div class="individual-o-date-actions"><button type="button" class="individual-o-date-save" data-save-date="' + id + '">Enregistrer</button>' +
           '<button type="button" class="individual-o-date-cancel" data-cancel-edit>Annuler</button></div></div>'
         : '<div class="individual-o-history-date">' + escapeHTML(formatDate(entry.date)) + '</div>' +
@@ -2866,9 +3234,9 @@
         const data = await gql(`query IndividualOGlobalPage($page: Int!, $perPage: Int!) {
           findScenes(filter: { per_page: $perPage, page: $page }) {
             scenes {
-              id title date custom_fields
-              performers { id name }
-              scene_markers { id title seconds }
+              id title date custom_fields rating100 play_duration play_history paths { screenshot }
+              performers { id name image_path favorite rating100 }
+              scene_markers { id title seconds primary_tag { id name } tags { id name } }
             }
           }
         }`, { page, perPage: pageSize });
@@ -2880,7 +3248,11 @@
           try { entries = JSON.parse(raw); } catch (_) { return; }
           if (!Array.isArray(entries)) return;
           const performerMap = {};
-          (scene.performers || []).forEach(p => performerMap[String(p.id)] = p.name);
+          const performerDetails = {};
+          (scene.performers || []).forEach(p => {
+            performerMap[String(p.id)] = p.name;
+            performerDetails[String(p.id)] = { name: p.name, image_path: p.image_path || null, favorite: !!p.favorite, rating100: p.rating100 == null ? null : Number(p.rating100) };
+          });
           entries.forEach(entry => {
             const ids = Array.isArray(entry.performer_ids) ? entry.performer_ids : [];
             const names = ids.map(id => performerMap[String(id)] || ('Performeur #' + id));
@@ -2891,7 +3263,10 @@
               id: String(entry.id), date: entry.date || '', timestamp: entry.timestamp,
               performer_ids: ids.map(String), performer_names: names,
               scene_id: String(scene.id), scene_title: scene.title || ('Scène #' + scene.id),
-              scene_date: scene.date || '', marker_id: entry.marker_id || null,
+              scene_date: scene.date || '', scene_rating100: scene.rating100 == null ? null : Number(scene.rating100),
+              scene_play_duration: Number(scene.play_duration) || 0, scene_play_history: Array.isArray(scene.play_history) ? scene.play_history : [],
+              scene_screenshot: scene.paths && scene.paths.screenshot || null, performer_details: performerDetails,
+              marker_id: entry.marker_id || null,
               marker_title: marker ? (marker.title || 'Marqueur') : (entry.marker_title || ''),
               marker_seconds: marker ? marker.seconds : entry.marker_seconds,
               snapshot_data: entry.snapshot_data || null,
@@ -2938,7 +3313,11 @@
         if (!result || !result.history.length) return;
         const image = result.image;
         const names = {};
-        (image.performers || []).forEach(person => names[String(person.id)] = person.name);
+        const performerDetails = {};
+        (image.performers || []).forEach(person => {
+          names[String(person.id)] = person.name;
+          performerDetails[String(person.id)] = { name: person.name, image_path: person.image_path || null, favorite: !!person.favorite, rating100: person.rating100 == null ? null : Number(person.rating100) };
+        });
         result.history.forEach(entry => {
           const idsForEntry = Array.isArray(entry.performer_ids) ? entry.performer_ids : [];
           all.push({
@@ -2947,7 +3326,7 @@
             entity_type: 'image', image_id: String(image.id),
             image_title: image.title || ('Image #' + image.id),
             scene_title: image.title || ('Image #' + image.id), scene_id: null,
-            marker_id: null, raw_entry: entry
+            performer_details: performerDetails, marker_id: null, raw_entry: entry
           });
         });
       });
@@ -2974,10 +3353,12 @@
           <label>Du<input type="date" data-filter="from"></label>
           <label>Au<input type="date" data-filter="to"></label>
           <label>Ordre<select data-filter="sort"><option value="desc">Plus récents d’abord</option><option value="asc">Plus anciens d’abord</option><option value="marker_desc">Plus d’O associés d’abord</option><option value="marker_asc">Moins d’O associés d’abord</option></select></label>
-          <button type="button" class="io-global-reset">Réinitialiser</button>
+          <div class="io-global-filter-actions">
+            <button type="button" class="io-global-reset">Réinitialiser</button>
+            <button type="button" class="io-global-refresh">Actualiser</button>
+          </div>
         </section>
-        <div class="io-global-summary"><strong data-global-count>Chargement…</strong><span data-global-progress>Récupération des scènes…</span>
-          <button type="button" class="io-global-refresh">Actualiser</button></div>
+        <div class="io-global-summary"><strong data-global-count>Chargement…</strong><span data-global-progress>Récupération des scènes…</span></div>
         <main class="io-global-results" data-global-results><div class="io-global-loading">Chargement de l’historique global…</div></main>
       </div>`;
     document.body.appendChild(overlay);
@@ -3193,7 +3574,597 @@
     const React = api.React;
     const h = React.createElement;
 
+    // Statistiques Individual O : une entrée compte une fois pour chaque
+    // performer explicitement sélectionné dans performer_ids. Les O natifs
+    // Stash (o_counter / o_history) ne sont jamais consultés ici.
+    function IndividualOStatistics({ sceneEntries, imageEntries, loading, error }) {
+      const [section, setSection] = React.useState('monthly');
+      const [showAllYearRanking, setShowAllYearRanking] = React.useState(false);
+      const [showAllMonthRanking, setShowAllMonthRanking] = React.useState(false);
+      const [showAllTimeRanking, setShowAllTimeRanking] = React.useState(false);
+      const [selectedPerformer, setSelectedPerformer] = React.useState(null);
+      const [selectedDay, setSelectedDay] = React.useState(null);
+      const [showConcernedPerformers, setShowConcernedPerformers] = React.useState(false);
+      const [concernedVisibleCount, setConcernedVisibleCount] = React.useState(30);
+      const [entriesModalFilter, setEntriesModalFilter] = React.useState(null);
+      const [entriesModalVisibleCount, setEntriesModalVisibleCount] = React.useState(30);
+      const [awardsStatus, setAwardsStatus] = React.useState('');
+      const [awardsBusy, setAwardsBusy] = React.useState(false);
+      React.useEffect(() => {
+        if (!selectedPerformer && !selectedDay && !showConcernedPerformers && !entriesModalFilter) return undefined;
+        const closeOnEscape = event => {
+          if (event.key === 'Escape') {
+            setSelectedPerformer(null); setSelectedDay(null); setShowConcernedPerformers(false); setEntriesModalFilter(null);
+          }
+        };
+        document.addEventListener('keydown', closeOnEscape);
+        return () => document.removeEventListener('keydown', closeOnEscape);
+      }, [selectedPerformer, selectedDay, showConcernedPerformers, entriesModalFilter]);
+      React.useEffect(() => {
+        if (showConcernedPerformers) setConcernedVisibleCount(30);
+      }, [showConcernedPerformers]);
+      const now = new Date();
+      const [year, setYear] = React.useState(String(now.getFullYear()));
+      const [month, setMonth] = React.useState(`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`);
+      const entries = [...(sceneEntries || []), ...(imageEntries || [])];
+      const validEntries = entries.map(entry => {
+        const date = new Date(entry.date);
+        return Number.isFinite(date.getTime()) ? { ...entry, _date: date } : null;
+      }).filter(Boolean);
+      const modalEntries = entriesModalFilter === 'scene'
+        ? validEntries.filter(entry => !entry.entity_type || entry.entity_type === 'scene')
+        : entriesModalFilter === 'image'
+          ? validEntries.filter(entry => entry.entity_type === 'image')
+          : validEntries;
+      const sortedModalEntries = modalEntries.slice().sort((a,b) => b._date-a._date || String(b.id).localeCompare(String(a.id),'en'));
+      React.useEffect(() => {
+        if (entriesModalFilter) setEntriesModalVisibleCount(30);
+      }, [entriesModalFilter]);
+      const years = [...new Set(validEntries.map(entry => entry._date.getFullYear()))].sort((a,b) => b-a);
+      const selectedYear = years.includes(Number(year)) ? Number(year) : (years[0] || now.getFullYear());
+      const monthParts = /^(\d{4})-(\d{2})$/.exec(month);
+      const monthYear = monthParts ? Number(monthParts[1]) : now.getFullYear();
+      const monthNumber = monthParts ? Number(monthParts[2]) : now.getMonth()+1;
+      const monthKey = `${monthYear}-${String(monthNumber).padStart(2,'0')}`;
+      const monthEntries = validEntries.filter(entry => entry._date.getFullYear() === monthYear && entry._date.getMonth()+1 === monthNumber);
+
+      // Barème Individual O commun à Monthly, Yearly et All Time (sans watch time).
+      // Les O sur la période dominent : 20 points par O.
+      // Chaque première apparition sur une scène rapporte 10 / √(1 + O historiques / 10).
+      // Le total historique ne rapporte aucun point : il sert uniquement à réduire
+      // progressivement le bonus de première apparition.
+      // Note Stash : 0,1 point par point sur 100 ; scènes/images distinctes : 0,1 ;
+      // favori : 0,1. Les calculs gardent leur précision ; seul l'affichage est arrondi.
+      const scoreParts = (stats) => {
+        const hasPerformerRating = stats.performerRating100 != null && Number.isFinite(stats.performerRating100);
+        // Une absence de note ne doit apporter aucun point : aucune note
+        // n'est assimilée à une note moyenne.
+        const performerRatingValue = hasPerformerRating ? Math.max(0, Math.min(100, stats.performerRating100)) : null;
+        const favoritePoints = stats.isFavorite ? 0.1 : 0;
+
+        const scenePointsPerUnit = 0.1;
+        const sceneScore = (stats.sceneCount + stats.imageCount) * scenePointsPerUnit;
+        const performerRatingWeight = 0.1;
+        const performerRatingPoints = hasPerformerRating ? performerRatingValue * performerRatingWeight : 0;
+        const totalOPointsPerUnit = 0;
+        const totalOScore = 0;
+        // Le compteur historique (toutes périodes, scènes et images) reste utilisé
+        // dans cette formule de dégressivité, mais ne donne plus de points directement.
+        const firstSceneOPointsPerUnit = 10 / Math.sqrt(1 + Math.max(0, stats.totalOCount) / 10);
+        const firstSceneOScore = stats.firstSceneOCount * firstSceneOPointsPerUnit;
+        const oWeight = 20;
+        const oScore = stats.oCount * oWeight;
+        const total = oScore + performerRatingPoints + sceneScore + firstSceneOScore + favoritePoints;
+        return { hasPerformerRating, performerRatingValue, performerRatingWeight, performerRatingPoints,
+          favoritePoints, oWeight, oScore, totalOPointsPerUnit, totalOScore,
+          scenePointsPerUnit, sceneScore, firstSceneOPointsPerUnit, firstSceneOScore, total };
+      };
+      const inScope = (date, type, value) => {
+        if (type === 'all') return true;
+        if (type === 'year') return date.getFullYear() === value;
+        return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}` === value;
+      };
+      // Total historique par performer : toutes périodes, scènes et images.
+      const allTimeOCounts = new Map();
+      validEntries.forEach(entry => {
+        const ids = Array.isArray(entry.performer_ids) ? [...new Set(entry.performer_ids.map(String))] : [];
+        ids.forEach(id => allTimeOCounts.set(id, (allTimeOCounts.get(id) || 0) + 1));
+      });
+      const maxAllTimeOCount = Math.max(0, ...allTimeOCounts.values());
+
+      // Repère le tout premier O enregistré sur chaque scène, toutes périodes
+      // confondues. Les O sur images ne participent pas à ce bonus.
+      const firstSceneEventKeys = new Set();
+      const firstSceneEventById = new Map();
+      validEntries
+        .filter(entry => (!entry.entity_type || entry.entity_type === 'scene') && entry.scene_id != null)
+        .slice()
+        .sort((a, b) => a._date - b._date || String(a.id).localeCompare(String(b.id), 'en'))
+        .forEach(entry => {
+          const sceneId = String(entry.scene_id);
+          if (!firstSceneEventById.has(sceneId)) {
+            firstSceneEventById.set(sceneId, entry);
+            firstSceneEventKeys.add(`${sceneId}:${String(entry.id)}`);
+          }
+        });
+
+      function rankPerformers(source, scopeType, scopeValue) {
+        const map = new Map();
+        source.forEach(entry => {
+          const ids = Array.isArray(entry.performer_ids) ? [...new Set(entry.performer_ids.map(String))] : [];
+          ids.forEach((id, index) => {
+            const details = entry.performer_details && entry.performer_details[id] || {};
+            const name = details.name || (entry.performer_names || [])[index] || `Performeur #${id}`;
+            if (!map.has(id)) map.set(id, { id, name, image_path: details.image_path || null, isFavorite: !!details.favorite, events: [], scenes: new Map(), images: new Set() });
+            const item = map.get(id);
+            item.events.push(entry);
+            if ((!item.name || item.name.startsWith('Performeur #')) && name) item.name = name;
+            if (!item.image_path && details.image_path) item.image_path = details.image_path;
+            if (details.favorite) item.isFavorite = true;
+            if (details.rating100 != null && Number.isFinite(Number(details.rating100))) item.rating100 = Number(details.rating100);
+            if ((!entry.entity_type || entry.entity_type === 'scene') && entry.scene_id != null) {
+              const sceneId = String(entry.scene_id);
+              if (!item.scenes.has(sceneId)) {
+                const rating = entry.scene_rating100 == null ? null : Number(entry.scene_rating100);
+                item.scenes.set(sceneId, { id: sceneId, title: entry.scene_title, screenshot: entry.scene_screenshot || null,
+                  rating100: rating });
+              }
+            } else if (entry.entity_type === 'image' && entry.image_id != null) {
+              item.images.add(String(entry.image_id));
+            }
+          });
+        });
+        const performers = [...map.values()].map(item => {
+          const scenes = [...item.scenes.values()];
+          const rated = scenes.filter(scene => scene.rating100 != null);
+          const stats = {
+            oCount: item.events.length,
+            totalOCount: allTimeOCounts.get(item.id) || 0,
+            sceneCount: scenes.length,
+            imageCount: item.images.size,
+            firstSceneOCount: item.events.filter(entry =>
+              (!entry.entity_type || entry.entity_type === 'scene') && entry.scene_id != null
+              && firstSceneEventKeys.has(`${String(entry.scene_id)}:${String(entry.id)}`)
+            ).length,
+            sceneRatingCount: rated.length,
+            avgSceneRating: rated.length ? rated.reduce((sum, scene) => sum + scene.rating100, 0) / rated.length : 0,
+            performerRating100: item.rating100 == null ? null : item.rating100,
+            isFavorite: item.isFavorite,
+            scenes
+          };
+          return { id:item.id, name:item.name, image_path:item.image_path, count:stats.oCount, stats, events:item.events };
+        });
+        const maxSceneCount = performers.reduce((max, person) => Math.max(max, person.stats.sceneCount), 0);
+        const maxFirstSceneOCount = performers.reduce((max, person) => Math.max(max, person.stats.firstSceneOCount), 0);
+        return performers.map(person => {
+          const parts = scoreParts(person.stats, maxSceneCount, maxAllTimeOCount, maxFirstSceneOCount);
+          return { ...person, score:parts.total, parts };
+        }).sort((a,b) => b.score-a.score || b.count-a.count || (b.stats.sceneCount+b.stats.imageCount)-(a.stats.sceneCount+a.stats.imageCount) || (b.stats.performerRating100 ?? 60)-(a.stats.performerRating100 ?? 60) || Number(b.stats.isFavorite)-Number(a.stats.isFavorite) || a.name.localeCompare(b.name, 'fr'));
+      }
+
+      const yearEntries = validEntries.filter(entry => entry._date.getFullYear() === selectedYear);
+      const yearRanking = rankPerformers(yearEntries, 'year', selectedYear);
+      const monthRanking = rankPerformers(monthEntries, 'month', monthKey);
+      const allConcernedPerformers = rankPerformers(validEntries, 'all', null)
+        .map(person => ({ ...person, stashRating100: person.stats.performerRating100 }))
+        .sort((a,b) => {
+          const ar = a.stashRating100 == null || !Number.isFinite(Number(a.stashRating100)) ? -1 : Number(a.stashRating100);
+          const br = b.stashRating100 == null || !Number.isFinite(Number(b.stashRating100)) ? -1 : Number(b.stashRating100);
+          return br - ar || a.name.localeCompare(b.name, 'fr');
+        });
+      const uniquePerformers = allConcernedPerformers.length;
+      const sceneCount = validEntries.filter(entry => !entry.entity_type || entry.entity_type === 'scene').length;
+      const imageCount = validEntries.filter(entry => entry.entity_type === 'image').length;
+      const daysInMonth = new Date(monthYear, monthNumber, 0).getDate();
+      const firstWeekday = (new Date(monthYear, monthNumber-1, 1).getDay()+6)%7;
+      const dailyCounts = new Map();
+      const dailyEntries = new Map();
+      monthEntries.forEach(entry => {
+        const day = entry._date.getDate();
+        dailyCounts.set(day, (dailyCounts.get(day)||0)+1);
+        if (!dailyEntries.has(day)) dailyEntries.set(day, []);
+        dailyEntries.get(day).push(entry);
+      });
+      dailyEntries.forEach(dayEntries => dayEntries.sort((a,b) => b._date - a._date));
+      const maxDay = Math.max(1, ...dailyCounts.values());
+      const monthNames = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+      const cardStyle = { background:'#2f424e', border:'1px solid rgba(255,255,255,.08)', borderRadius:'8px', padding:'16px', minWidth:0 };
+      const muted = { color:'var(--bs-secondary-color, #adb5bd)', fontSize:'.82rem' };
+      const openPerformer = person => setSelectedPerformer(person);
+      const performerImage = id => `/performer/${encodeURIComponent(id)}/image`;
+      const renderRanking = (ranking, showAll, setShowAll) => ranking.length ? h(React.Fragment, null,
+        h('div', { className:'io-stats-ranking' },
+          ranking.slice(0, showAll ? ranking.length : 10).map((person,index) => h('button', {
+            type:'button', key:person.id, className:'io-stats-ranking-row', onClick:()=>openPerformer(person)
+          },
+            h('span', { className:'io-stats-rank-number' }, index < 3 ? ['🥇','🥈','🥉'][index] : `#${index+1}`),
+            h('img', { className:'io-stats-performer-avatar', src:person.image_path || performerImage(person.id), alt:'', loading:'lazy', onError:e=>{e.currentTarget.style.visibility='hidden';} }),
+            h('span', { className:'io-stats-ranking-name' }, person.name),
+            h('strong', { className:'io-stats-ranking-count' }, `${person.score.toLocaleString('fr-FR', { maximumFractionDigits:2 })} pts`),
+            h('span', { className:'io-stats-ranking-o-count' }, `${person.stats && person.stats.oCount != null ? person.stats.oCount : (person.events || []).length} O`)
+          ))
+        ),
+        ranking.length > 10 ? h('button', {
+          type:'button', className:'io-stats-ranking-toggle', 'aria-expanded':showAll,
+          onClick:()=>setShowAll(!showAll)
+        }, showAll ? 'Réduire la liste ▲' : `Afficher les ${ranking.length} performers ▼`) : null
+      ) : h('div', { className:'io-stats-empty' }, 'Aucun O individuel sur cette période.');
+      const renderPodium = ranking => ranking.length ? h('div', { className:'io-stats-podium' },
+        [ranking[1], ranking[0], ranking[2]].filter(Boolean).map((person,index) => h('button', {
+          type:'button', key:person.id, className:'io-stats-podium-person '+(person.id===((ranking[0]||{}).id)?'is-first':''), onClick:()=>openPerformer(person)
+        },
+          h('div', { className:'io-stats-podium-avatar-wrap' },
+            h('img', { className:'io-stats-podium-avatar', src:person.image_path || performerImage(person.id), alt:'', loading:'lazy', onError:e=>{e.currentTarget.style.visibility='hidden';} }),
+            h('div', { className:'io-stats-podium-medal' }, ['🥈','🥇','🥉'][index])
+          ),
+          h('div', { className:'io-stats-podium-base', style:{ height:[116,156,88][index]+'px' } },
+            h('span', { className:'io-stats-podium-rank' }, `${person.rank || (index===0?2:index===1?1:3)}`),
+            h('span', { className:'io-stats-podium-score' }, `${person.score.toLocaleString('fr-FR', { maximumFractionDigits:2 })} pts`)
+          ),
+          h('div', { className:'io-stats-podium-name' }, person.name)
+        ))) : null;
+
+      const modalSourceEntries = section === 'year' ? yearEntries : section === 'monthly' ? monthEntries : validEntries;
+      const performerEntries = selectedPerformer
+        ? modalSourceEntries.filter(entry => (entry.performer_ids || []).some(id => String(id) === String(selectedPerformer.id)))
+          .sort((a,b) => b._date - a._date)
+        : [];
+      const selectedStats = selectedPerformer && selectedPerformer.stats;
+      const selectedParts = selectedPerformer ? selectedPerformer.parts : null;
+      const fmtPoints = value => (Math.round((Number(value) || 0) * 10) / 10).toLocaleString('fr-FR');
+      const performerSceneEntries = performerEntries.filter(entry => !entry.entity_type || entry.entity_type === 'scene');
+      const performerImageEntries = performerEntries.filter(entry => entry.entity_type === 'image');
+      const performerSceneCount = new Set(performerSceneEntries.map(entry => String(entry.scene_id))).size;
+      const performerImageCount = new Set(performerImageEntries.map(entry => String(entry.image_id))).size;
+      const formatStatsDate = date => new Intl.DateTimeFormat('fr-FR', { dateStyle:'short', timeStyle:'short' }).format(date);
+      const getModalNeighbor = direction => {
+        const currentRanking = section === 'year' ? rankedYear : section === 'monthly' ? rankedMonth : allTimeRanking;
+        const currentIndex = currentRanking.findIndex(person => String(person.id) === String(selectedPerformer && selectedPerformer.id));
+        const nextIndex = currentIndex + direction;
+        return currentIndex >= 0 && nextIndex >= 0 && nextIndex < currentRanking.length ? currentRanking[nextIndex] : null;
+      };
+      const renderConcernedPerformersModal = () => showConcernedPerformers ? h('div', {
+        className:'io-stats-modal-backdrop', role:'presentation',
+        onMouseDown:e=>{if(e.target===e.currentTarget)setShowConcernedPerformers(false);}
+      },
+        h('section', { className:'io-stats-performer-modal io-stats-concerned-modal', role:'dialog', 'aria-modal':'true', 'aria-label':'Performeurs concernés par les O individuels' },
+          h('button', { type:'button', className:'io-stats-modal-close', onClick:()=>setShowConcernedPerformers(false), 'aria-label':'Fermer' }, '×'),
+          h('header', { className:'io-stats-concerned-header' },
+            h('div', null,
+              h('div', { className:'io-stats-concerned-kicker' }, 'INDIVIDUAL O'),
+              h('h2', null, 'Performeurs concernés'),
+              h('p', null, `${allConcernedPerformers.length.toLocaleString('fr-FR')} performeurs · triés par note Stash décroissante`)
+            )
+          ),
+          h('div', {
+            className:'io-stats-concerned-list',
+            onScroll:e=>{
+              const node=e.currentTarget;
+              if (node.scrollHeight-node.scrollTop-node.clientHeight < 100 && concernedVisibleCount < allConcernedPerformers.length) {
+                setConcernedVisibleCount(count=>Math.min(count+30,allConcernedPerformers.length));
+              }
+            }
+          }, allConcernedPerformers.slice(0,concernedVisibleCount).map((person,index)=>{
+            const rating = person.stashRating100 == null || !Number.isFinite(Number(person.stashRating100))
+              ? null : Math.max(0,Math.min(100,Number(person.stashRating100)));
+            const stars = rating == null ? null : Array.from({length:5},(_,i)=>{
+              const fill=Math.max(0,Math.min(1,rating/20-i))*100;
+              return h('span',{key:i,className:'io-stats-stash-star',style:{
+                background:`linear-gradient(90deg,#f5c542 ${fill}%,#687783 ${fill}%)`,
+                WebkitBackgroundClip:'text',backgroundClip:'text',WebkitTextFillColor:'transparent'
+              }},'★');
+            });
+            return h('a',{
+              key:person.id,className:'io-stats-concerned-row',
+              href:`/performers/${encodeURIComponent(person.id)}`,target:'_self',
+              title:`Ouvrir la fiche de ${person.name} dans Stash`
+            },
+              h('span',{className:'io-stats-concerned-rank'},`#${index+1}`),
+              h('img',{className:'io-stats-concerned-avatar',src:person.image_path||performerImage(person.id),alt:'',loading:'lazy',onError:e=>{e.currentTarget.style.visibility='hidden';}}),
+              h('span',{className:'io-stats-concerned-name'},person.name),
+              h('span',{className:'io-stats-concerned-rating'},
+                rating==null ? h('span',{className:'io-stats-unrated'},'Non noté') :
+                  h(React.Fragment,null,h('span',{className:'io-stats-stash-stars'},stars),h('strong',null,(rating/20).toFixed(1)))
+              )
+            );
+          })),
+          h('footer',{className:'io-stats-concerned-footer'},
+            `${Math.min(concernedVisibleCount,allConcernedPerformers.length).toLocaleString('fr-FR')} / ${allConcernedPerformers.length.toLocaleString('fr-FR')}`
+          )
+        )
+      ) : null;
+
+      const renderEntriesModal = () => entriesModalFilter ? (() => {
+        const title = entriesModalFilter === 'scene' ? 'O individuels sur scènes'
+          : entriesModalFilter === 'image' ? 'O individuels sur images' : 'Tous les O individuels';
+        const visibleEntries = sortedModalEntries.slice(0, entriesModalVisibleCount);
+        return h('div', { className:'io-stats-modal-backdrop', role:'presentation',
+          onMouseDown:e=>{if(e.target===e.currentTarget)setEntriesModalFilter(null);} },
+          h('section', { className:'io-stats-performer-modal io-stats-concerned-modal io-stats-history-modal', role:'dialog',
+            'aria-modal':'true', 'aria-label':title },
+            h('button', { type:'button', className:'io-stats-modal-close',
+              onClick:()=>setEntriesModalFilter(null), 'aria-label':'Fermer' }, '×'),
+            h('header', { className:'io-stats-concerned-header' },
+              h('div', null,
+                h('div', { className:'io-stats-concerned-kicker' }, 'INDIVIDUAL O'),
+                h('h2', null, title),
+                h('p', null, `${sortedModalEntries.length.toLocaleString('fr-FR')} enregistrements · du plus récent au plus ancien`)
+              )
+            ),
+            h('div', { className:'io-stats-concerned-list io-stats-history-list',
+              onScroll:e=>{
+                const node=e.currentTarget;
+                if (node.scrollHeight-node.scrollTop-node.clientHeight < 100 && entriesModalVisibleCount < sortedModalEntries.length) {
+                  setEntriesModalVisibleCount(count=>Math.min(count+30,sortedModalEntries.length));
+                }
+              }
+            }, visibleEntries.length ? visibleEntries.map((entry,index)=>{
+              const isImage = entry.entity_type === 'image';
+              const entityId = isImage ? entry.image_id : entry.scene_id;
+              const entityTitle = isImage
+                ? (entry.image_title || entry.scene_title || `Image #${entityId}`)
+                : (entry.scene_title || `Scène #${entityId}`);
+              const href = isImage ? `/images/${encodeURIComponent(entityId)}` : `/scenes/${encodeURIComponent(entityId)}`;
+              const thumb = isImage ? `/image/${encodeURIComponent(entityId)}/thumbnail`
+                : (entry.scene_screenshot || `/scene/${encodeURIComponent(entityId)}/screenshot`);
+              const names = Array.isArray(entry.performer_names) && entry.performer_names.length
+                ? entry.performer_names.join(', ')
+                : (Array.isArray(entry.performer_ids) ? entry.performer_ids.map(id=>`Performeur #${id}`).join(', ') : 'Performeur non renseigné');
+              const position = entry.raw_entry && (entry.raw_entry.position || entry.raw_entry.video_position || entry.raw_entry.seconds);
+              const detail = `${isImage?'Image':'Scène'} · ${formatStatsDate(entry._date)}${!isImage && position != null && position !== '' ? ` · ${position}` : ''}`;
+              return h('a', { key:`${entry.entity_type||'scene'}-${entityId}-${entry.id}-${index}`,
+                className:'io-stats-event-row io-stats-global-event-row', href, target:'_self',
+                title:`Ouvrir ${isImage?'l’image':'la scène'} dans Stash` },
+                h('img', { src:thumb, alt:'', loading:'lazy', onError:e=>{e.currentTarget.style.visibility='hidden';} }),
+                h('span', { className:'io-stats-event-info' },
+                  h('strong', null, entityTitle),
+                  h('small', null, detail),
+                  h('small', { className:'io-stats-history-performers' }, names)
+                )
+              );
+            }) : h('div', { className:'io-stats-empty' }, 'Aucun enregistrement dans cette catégorie.')),
+            h('footer', { className:'io-stats-concerned-footer' },
+              `${Math.min(entriesModalVisibleCount,sortedModalEntries.length).toLocaleString('fr-FR')} / ${sortedModalEntries.length.toLocaleString('fr-FR')}`
+            )
+          )
+        );
+      })() : null;
+
+      const renderDayModal = () => selectedDay ? (() => {
+        const dayEntries = dailyEntries.get(selectedDay) || [];
+        const dayLabel = `${selectedDay} ${monthNames[monthNumber-1]} ${monthYear}`;
+        return h('div', { className:'io-stats-modal-backdrop', role:'presentation', onMouseDown:e=>{if(e.target===e.currentTarget)setSelectedDay(null);} },
+          h('section', { className:'io-stats-performer-modal io-stats-day-modal', role:'dialog', 'aria-modal':'true', 'aria-label':`Historique du ${dayLabel}` },
+            h('button', { type:'button', className:'io-stats-modal-close', onClick:()=>setSelectedDay(null), 'aria-label':'Fermer' }, '×'),
+            h('header', { className:'io-stats-day-modal-header' },
+              h('h2', null, dayLabel),
+              h('span', null, `${dayEntries.length.toLocaleString('fr-FR')} O individuels`)
+            ),
+            h('div', { className:'io-stats-performer-events' }, dayEntries.map(entry => {
+              const isImage = entry.entity_type === 'image';
+              const entityId = isImage ? entry.image_id : entry.scene_id;
+              const title = isImage ? (entry.image_title || entry.scene_title || `Image #${entityId}`) : (entry.scene_title || `Scène #${entityId}`);
+              const href = isImage ? `/images/${encodeURIComponent(entityId)}` : `/scenes/${encodeURIComponent(entityId)}`;
+              const thumb = isImage ? `/image/${encodeURIComponent(entityId)}/thumbnail` : (entry.scene_screenshot || `/scene/${encodeURIComponent(entityId)}/screenshot`);
+              const names = Array.isArray(entry.performer_names) ? entry.performer_names.filter(Boolean).join(', ') : '';
+              return h('a', { key:`day-${entry.entity_type||'scene'}-${entityId}-${entry.id}`, className:'io-stats-event-row', href, target:'_self' },
+                h('img', { src:thumb, alt:'', loading:'lazy', onError:e=>{e.currentTarget.style.visibility='hidden';} }),
+                h('span', { className:'io-stats-event-info' },
+                  h('strong',null,title),
+                  h('small',null,`${isImage?'Image':'Scène'} · ${formatStatsDate(entry._date)}${names?' · '+names:''}`)
+                )
+              );
+            }))
+          )
+        );
+      })() : null;
+
+      const renderPerformerModal = () => selectedPerformer ? h('div', {
+        className:'io-stats-modal-backdrop', role:'presentation', onMouseDown:e=>{if(e.target===e.currentTarget)setSelectedPerformer(null);}
+      },
+        h('section', { className:'io-stats-performer-modal', role:'dialog', 'aria-modal':'true', 'aria-label':selectedPerformer.name },
+          h('button', { type:'button', className:'io-stats-modal-close', onClick:()=>setSelectedPerformer(null), 'aria-label':'Fermer' }, '×'),
+          h('header', { className:'io-stats-modal-header' },
+            h('img', { src:selectedPerformer.image_path || performerImage(selectedPerformer.id), alt:'', className:'io-stats-modal-avatar', onError:e=>{e.currentTarget.style.visibility='hidden';} }),
+            h('div', { className:'io-stats-modal-identity' },
+              h('h2', null, selectedPerformer.name),
+              h('div', { className:'io-stats-modal-rank' }, `Classement #${selectedPerformer.rank || '—'} · ${(selectedPerformer.score || 0).toLocaleString('fr-FR', { maximumFractionDigits:2 })} pts · ${performerEntries.length} O individuels` )
+            ),
+          ),
+          h('div', { className:'io-stats-modal-metrics' },
+            [[performerEntries.length,'O individuels'],[performerSceneCount,'Scènes'],[performerImageCount,'Images']].map(([value,label])=>h('div',{key:label},h('strong',null,value.toLocaleString('fr-FR')),h('span',null,label)))
+          ),
+          selectedParts ? h('table', { className:'io-stats-score-table' },
+            h('tbody', null,
+              h('tr', null, h('td', null, 'O individuels sur la période'), h('td', null, `${selectedStats.oCount} O · scènes et images`), h('td', null, `+${fmtPoints(selectedParts.oScore)}`)),
+              h('tr', null, h('td', null, 'Première fois sur une scène'), h('td', null, `${selectedStats.firstSceneOCount} scène(s) concernée(s)`), h('td', null, `+${fmtPoints(selectedParts.firstSceneOScore)}`)),
+              h('tr', null, h('td', null, 'O individuels TOTAL (toutes périodes)'), h('td', null, `${selectedStats.totalOCount} O au total · réduit le bonus de première apparition`), h('td', null, '0 pt')),
+              h('tr', null, h('td', null, 'Note du performer'), h('td', null, selectedParts.hasPerformerRating ? `${(selectedStats.performerRating100/10).toFixed(1)}/10` : 'Non noté (0 point)'), h('td', null, `+${fmtPoints(selectedParts.performerRatingPoints)}`)),
+              h('tr', null, h('td', null, 'Scènes distinctes'), h('td', null, `${selectedStats.sceneCount} scènes · ${selectedStats.imageCount} images`), h('td', null, `+${fmtPoints(selectedParts.sceneScore)}`)),
+              h('tr', null, h('td', null, 'Favori'), h('td', null, selectedStats.isFavorite ? '❤️ Oui' : 'Non'), h('td', null, `+${fmtPoints(selectedParts.favoritePoints)}`)),
+              h('tr', { className:'io-stats-score-total' }, h('td', { colSpan:2 }, 'Total'), h('td', null, `${selectedParts.total.toLocaleString('fr-FR', { maximumFractionDigits:2 })} pts`))
+            )
+          ) : null,
+          h('h3', { className:'io-stats-modal-list-title' }, 'Historique des O individuels'),
+          performerEntries.length ? h('div', { className:'io-stats-performer-events' },
+            performerEntries.map(entry => {
+              const isImage = entry.entity_type === 'image';
+              const entityId = isImage ? entry.image_id : entry.scene_id;
+              const title = isImage ? (entry.image_title || entry.scene_title || `Image #${entityId}`) : (entry.scene_title || `Scène #${entityId}`);
+              const href = isImage ? `/images/${encodeURIComponent(entityId)}` : `/scenes/${encodeURIComponent(entityId)}`;
+              const thumb = isImage ? `/image/${encodeURIComponent(entityId)}/thumbnail` : (entry.scene_screenshot || `/scene/${encodeURIComponent(entityId)}/screenshot`);
+              return h('a', { key:`${entry.entity_type||'scene'}-${entityId}-${entry.id}`, className:'io-stats-event-row', href, target:'_self' },
+                h('img', { src:thumb, alt:'', loading:'lazy', onError:e=>{e.currentTarget.style.visibility='hidden';} }),
+                h('span', { className:'io-stats-event-info' }, h('strong',null,title), h('small',null,`${isImage?'Image':'Scène'} · ${formatStatsDate(entry._date)}`)),
+              );
+            })
+          ) : h('div', { className:'io-stats-empty' }, 'Aucun O individuel pour ce performer.')
+        ),
+        h('nav', { className:'io-stats-performer-navigation', 'aria-label':'Navigation dans le classement' },
+          h('button', { type:'button', disabled:!getModalNeighbor(-1), onClick:()=>{const person=getModalNeighbor(-1);if(person)setSelectedPerformer(person);}, title:'Performer précédent', 'aria-label':'Performer précédent' }, '‹'),
+          h('button', { type:'button', disabled:!getModalNeighbor(1), onClick:()=>{const person=getModalNeighbor(1);if(person)setSelectedPerformer(person);}, title:'Performer suivant', 'aria-label':'Performer suivant' }, '›')
+        )
+      ) : null;
+
+      if (loading) return h('div', { className:'io-stats-state' }, 'Chargement des historiques de scènes et d’images…');
+      if (error) return h('div', { className:'alert alert-danger' }, 'Impossible de calculer les statistiques : '+error);
+      if (!validEntries.length) return h('div', { className:'io-stats-state' }, 'Aucun O individuel enregistré pour le moment.');
+
+      const rankedYear = yearRanking.map((person,index)=>({ ...person, rank:index+1 }));
+      const rankedMonth = monthRanking.map((person,index)=>({ ...person, rank:index+1 }));
+      const allTimeRanking = rankPerformers(validEntries, 'all', null)
+        .map((person,index)=>({ ...person, rank:index+1 }));
+      const refreshAllPerformerAwards = async () => {
+        if (awardsBusy) return;
+        setAwardsBusy(true);
+        setAwardsStatus('Calcul des podiums…');
+        try {
+          const awardRows = [];
+          const allYears = [...new Set(validEntries.map(entry => entry._date.getFullYear()))].sort((a,b) => a-b);
+          allYears.forEach(y => {
+            const source = validEntries.filter(entry => entry._date.getFullYear() === y);
+            rankPerformers(source, 'year', y).slice(0,3).forEach((person,index) => awardRows.push({
+              performer_id:String(person.id), performer_name:person.name, scope:'year', period:String(y), rank:index+1
+            }));
+          });
+          const allMonths = [...new Set(validEntries.map(entry => `${entry._date.getFullYear()}-${String(entry._date.getMonth()+1).padStart(2,'0')}`))].sort();
+          allMonths.forEach(key => {
+            const source = validEntries.filter(entry => `${entry._date.getFullYear()}-${String(entry._date.getMonth()+1).padStart(2,'0')}` === key);
+            rankPerformers(source, 'month', key).slice(0,3).forEach((person,index) => awardRows.push({
+              performer_id:String(person.id), performer_name:person.name, scope:'month', period:key, rank:index+1
+            }));
+          });
+          await savePerformerAwards(awardRows);
+          setAwardsStatus(`Distinctions actualisées : ${awardRows.length} médailles enregistrées.`);
+          if (currentPerformerId()) renderPerformerAwards(currentPerformerId());
+        } catch (error) {
+          setAwardsStatus('Échec de l’actualisation : ' + error.message);
+          console.error('[Individual O] Échec de l’actualisation des distinctions.', error);
+        } finally { setAwardsBusy(false); }
+      };
+      return h('section', { className:'io-statistics' },
+        h('div', { className:'io-stats-summary' },
+          [[validEntries.length,'O individuels enregistrés','all'],[uniquePerformers,'Performeurs concernés','performers'],[sceneCount,'O sur scènes','scene'],[imageCount,'O sur images','image']].map(([value,label,kind]) =>
+            h('button', { key:label, type:'button',
+              className:'io-stats-kpi-card io-stats-kpi-card-clickable', style:cardStyle,
+              onClick:()=>kind==='performers' ? setShowConcernedPerformers(true) : setEntriesModalFilter(kind),
+              title:kind==='performers' ? 'Afficher tous les performeurs concernés, triés par note Stash'
+                : kind==='all' ? 'Afficher tous les O individuels' : kind==='scene' ? 'Afficher les O individuels sur scènes' : 'Afficher les O individuels sur images' },
+              h('div', { className:'io-stats-kpi-value' }, value.toLocaleString('fr-FR')),
+              h('div', { style:muted }, label)
+            )
+          )
+        ),
+        h('div', { className:'io-stats-tabs-row' },
+          h('div', { className:'io-stats-tabs', role:'tablist' },
+            h('button', { type:'button', role:'tab', 'aria-selected':section==='monthly', className:section==='monthly'?'active':'', onClick:()=>setSection('monthly') }, '🗓️ Monthly'),
+            h('button', { type:'button', role:'tab', 'aria-selected':section==='year', className:section==='year'?'active':'', onClick:()=>setSection('year') }, '🏅 Yearly'),
+            h('button', { type:'button', role:'tab', 'aria-selected':section==='alltime', className:'io-stats-alltime-tab'+(section==='alltime'?' active':''), onClick:()=>setSection('alltime') },
+              h('span', { className:'io-stats-alltime-medal', 'aria-hidden':'true' }, '🏅'),
+              ' All Time'
+            )
+          ),
+          h('div', { className:'io-stats-awards-tools' },
+            h('button', { type:'button', className:'io-stats-awards-refresh', disabled:awardsBusy, onClick:refreshAllPerformerAwards }, awardsBusy ? 'Actualisation…' : 'Actualiser les médailles des performers'),
+            awardsStatus ? h('span', { className:'io-stats-awards-status', role:'status' }, awardsStatus) : null
+          )
+        ),
+        section === 'year' ? h('div', { className:'io-stats-section' },
+          h('div', { className:'io-stats-section-heading' },
+            h('select', { className:'form-control io-stats-period-select', value:String(selectedYear), onChange:e=>setYear(e.target.value) },
+              (years.length?years:[now.getFullYear()]).map(y=>h('option',{key:y,value:String(y)},String(y)))
+            ),
+            h('div', { className:'io-stats-month-summary io-stats-year-summary' },
+              h('strong', null, `${yearEntries.length.toLocaleString('fr-FR')} O individuels`)
+            )
+          ),
+          renderPodium(rankedYear),
+          renderRanking(rankedYear, showAllYearRanking, setShowAllYearRanking)
+        ) : section === 'alltime' ? h('div', { className:'io-stats-section io-stats-alltime-section' },
+          h('div', { className:'io-stats-section-heading' },
+            h('div', { className:'io-stats-month-summary io-stats-year-summary' },
+              h('strong', null, `${validEntries.length.toLocaleString('fr-FR')} O individuels au total`)
+            )
+          ),
+          renderPodium(allTimeRanking),
+          renderRanking(allTimeRanking, showAllTimeRanking, setShowAllTimeRanking)
+        ) : h('div', { className:'io-stats-section' },
+          h('div', { className:'io-stats-section-heading io-stats-month-selectors' },
+            h('div', { className:'io-stats-month-select-group', role:'group', 'aria-label':'Sélection du mois et de l’année' },
+              h('select', {
+                className:'form-control io-stats-period-select io-stats-month-select',
+                value:String(monthNumber),
+                'aria-label':'Mois',
+                onChange:e=>setMonth(`${monthYear}-${String(Number(e.target.value)).padStart(2,'0')}`)
+              }, monthNames.map((name,index)=>h('option',{key:index,value:String(index+1)},name))),
+              h('select', {
+                className:'form-control io-stats-period-select io-stats-year-select',
+                value:String(monthYear),
+                'aria-label':'Année',
+                onChange:e=>setMonth(`${e.target.value}-${String(monthNumber).padStart(2,'0')}`)
+              }, [...new Set([...years, now.getFullYear(), monthYear])].sort((a,b)=>b-a).map(y=>h('option',{key:y,value:String(y)},String(y))))
+            ),
+            h('div', { className:'io-stats-month-summary' },
+              h('strong', null, `${monthEntries.length.toLocaleString('fr-FR')} O individuels`)
+            )
+          ),
+          h('div', { className:'io-stats-month-stage' },
+            h('div', { className:'io-stats-month-calendar-section' },
+              h('div', { className:'io-stats-calendar-wrap' },
+                h('div', { className:'io-stats-calendar-weekbar' },
+                  h('button', { type:'button', className:'io-stats-month-nav', 'aria-label':'Mois précédent', title:'Mois précédent', onClick:()=>{ const d=new Date(monthYear,monthNumber-2,1); setMonth(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`); } }, '‹'),
+                  h('div', { className:'io-stats-weekdays' },
+                    ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map(day=>h('div',{key:day,className:'io-stats-weekday'},day))
+                  ),
+                  h('button', { type:'button', className:'io-stats-month-nav', 'aria-label':'Mois suivant', title:'Mois suivant', onClick:()=>{ const d=new Date(monthYear,monthNumber,1); setMonth(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`); } }, '›')
+                ),
+                h('div', { className:'io-stats-calendar' },
+                  Array.from({length:daysInMonth},(_,i)=>{
+                    const day=i+1, count=dailyCounts.get(day)||0;
+                    const intensityClass = !count ? '' : count===1 ? ' intensity-1' : count===2 ? ' intensity-2' : count<=4 ? ' intensity-3' : ' intensity-4';
+                    return h('button',{key:day,type:'button',className:'io-stats-day'+(count?' has-entries':'')+intensityClass,
+                      style:day===1?{gridColumnStart:firstWeekday+1}:undefined,
+                      title:`${day} ${monthNames[monthNumber-1]} ${monthYear} : ${count} O individuel(s)`,
+                      onClick:count?()=>setSelectedDay(day):undefined, disabled:!count},
+                      h('span',null,day), count?h('span',{className:'io-stats-day-count'},
+                        h('span',{className:'io-stats-day-icon',dangerouslySetInnerHTML:{__html:individualOIconHTML()}}),
+                        h('strong',null,count)
+                      ):null
+                    );
+                  })
+                )
+              )
+            ),
+            h('div', { className:'io-stats-month-podium' }, renderPodium(rankedMonth))
+          ),
+          renderRanking(rankedMonth, showAllMonthRanking, setShowAllMonthRanking)
+        ),
+        renderPerformerModal(),
+        renderDayModal(),
+        renderConcernedPerformersModal(),
+        renderEntriesModal()
+      );
+    }
+
     function HistoryPage() {
+      // Keep the browser on a server-resolvable URL while React Router keeps
+      // the registered plugin route active in memory. This lets a hard refresh
+      // load Stash first, then restore this page from the query-string fallback.
+      React.useEffect(() => {
+        try {
+          const fallbackUrl = '/?individual-o-history=1';
+          if (window.location.pathname === '/plugin/individual-o/history') {
+            window.history.replaceState(
+              Object.assign({}, window.history.state || {}, { individualOHistory: true, individualOHistoryFallback: true }),
+              '',
+              fallbackUrl
+            );
+          }
+        } catch (error) {
+          console.warn('[Individual O] Unable to preserve the history fallback URL.', error);
+        }
+      }, []);
+
       const [entries, setEntries] = React.useState([]);
       const [activeTab, setActiveTab] = React.useState('scenes');
       const [imageEntries, setImageEntries] = React.useState([]);
@@ -3220,11 +4191,32 @@
       const [refreshKey, setRefreshKey] = React.useState(0);
       const [busyId, setBusyId] = React.useState('');
       const [page, setPage] = React.useState(1);
+      const [showPageDropdown, setShowPageDropdown] = React.useState(false);
+      const [showPageJump, setShowPageJump] = React.useState(false);
+      const [pageJumpPosition, setPageJumpPosition] = React.useState('top');
+      const [pageJumpValue, setPageJumpValue] = React.useState('1');
+      React.useEffect(() => {
+        if (!showPageJump) return undefined;
+        const closeOnOutsideClick = event => {
+          const target = event.target;
+          if (target && target.closest && target.closest('.io-native-page-jump, .io-native-page-trigger')) return;
+          setShowPageJump(false);
+        };
+        const closeOnEscape = event => {
+          if (event.key === 'Escape') setShowPageJump(false);
+        };
+        document.addEventListener('pointerdown', closeOnOutsideClick, true);
+        document.addEventListener('keydown', closeOnEscape, true);
+        return () => {
+          document.removeEventListener('pointerdown', closeOnOutsideClick, true);
+          document.removeEventListener('keydown', closeOnEscape, true);
+        };
+      }, [showPageJump]);
       const [markerCardWidth, setMarkerCardWidth] = React.useState(() => {
         try {
-          const saved = parseInt(localStorage.getItem('individual-o-history-card-width') || '260', 10);
-          return Math.max(180, Math.min(500, Number.isFinite(saved) ? saved : 260));
-        } catch (_) { return 260; }
+          const saved = parseInt(localStorage.getItem('individual-o-history-card-width') || '320', 10);
+          return Math.max(280, Math.min(560, Number.isFinite(saved) ? saved : 320));
+        } catch (_) { return 320; }
       });
       React.useEffect(() => {
         try { localStorage.setItem('individual-o-history-card-width', String(markerCardWidth)); } catch (_) {}
@@ -3266,7 +4258,7 @@
       }, [refreshKey]);
 
       React.useEffect(() => {
-        if (activeTab !== 'images') return undefined;
+        if (activeTab !== 'images' && activeTab !== 'statistics') return undefined;
         let cancelled = false;
         setImageLoading(true); setImageError('');
         fetchAllIndividualImageHistory().then(data => {
@@ -3486,6 +4478,64 @@
       const pagedEntries = displayEntries.slice((safePage - 1) * pageSize, safePage * pageSize);
       const pageKey = pagedEntries.map(group => group.key).join('|');
 
+      const jumpToPage = () => {
+        const requested = Number.parseInt(pageJumpValue, 10);
+        if (Number.isFinite(requested) && requested >= 1 && requested <= pageCount) {
+          setPage(requested);
+        }
+        setShowPageJump(false);
+      };
+      const maxPageOptions = 1000;
+      const optionStart = Math.max(1, safePage - Math.floor(maxPageOptions / 2));
+      const optionEnd = Math.min(pageCount, optionStart + maxPageOptions - 1);
+      const pageOptions = [];
+      for (let p = optionStart; p <= optionEnd; p++) pageOptions.push(p);
+      const renderPagination = (position) => h('nav', {
+        className: 'io-native-pagination io-native-pagination-' + position,
+        'aria-label': 'Pagination historique'
+      },
+        h('div', { className: 'btn-group pagination' },
+          h('button', { type: 'button', className: 'btn btn-secondary', disabled: safePage <= 1, title: 'Première page', onClick: () => { setPage(1); setShowPageDropdown(false); } }, '«'),
+          h('button', { type: 'button', className: 'btn btn-secondary', disabled: safePage <= 1, title: 'Page précédente', onClick: () => { setPage(v => Math.max(1, v - 1)); setShowPageDropdown(false); } }, '‹'),
+          h('button', {
+            type: 'button', className: 'btn btn-secondary page-count io-native-page-trigger',
+            'aria-label': 'Saisir le numéro de page',
+            onClick: () => { setPageJumpValue(String(safePage)); setPageJumpPosition(position); setShowPageJump(v => !v); setShowPageDropdown(false); }
+          }, (ioIsFrench ? safePage + ' sur ' + pageCount : safePage + ' of ' + pageCount)),
+          h('div', { className: 'dropdown io-native-page-dropdown' },
+            h('button', {
+              type: 'button', className: 'btn btn-secondary page-count-dropdown dropdown-toggle',
+              'aria-label': 'Choisir une page', 'aria-expanded': showPageDropdown,
+              onClick: () => { setShowPageDropdown(v => !v); setShowPageJump(false); }
+            }, h('span', { className: 'io-native-page-chevron' }, '▾')),
+            showPageDropdown ? h('div', { className: 'dropdown-menu show io-native-page-menu' },
+              pageOptions.map(p => h('button', {
+                type: 'button', key: p,
+                className: 'dropdown-item' + (p === safePage ? ' active' : ''),
+                onClick: () => { setPage(p); setShowPageDropdown(false); }
+              }, String(p)))
+            ) : null
+          ),
+          h('button', { type: 'button', className: 'btn btn-secondary', disabled: safePage >= pageCount, title: 'Page suivante', onClick: () => { setPage(v => Math.min(pageCount, v + 1)); setShowPageDropdown(false); } }, '›'),
+          h('button', { type: 'button', className: 'btn btn-secondary', disabled: safePage >= pageCount, title: 'Dernière page', onClick: () => { setPage(pageCount); setShowPageDropdown(false); } }, '»'),
+          showPageJump && pageJumpPosition === position ? h('div', { className: 'popover bs-popover-bottom show io-native-page-jump' },
+          h('div', { className: 'popover-arrow' }),
+          h('div', { className: 'popover-body' },
+            h('div', { className: 'input-group' },
+              h('input', {
+                type: 'number', min: 1, max: pageCount, className: 'form-control text-input',
+                value: pageJumpValue, autoFocus: true,
+                onChange: e => setPageJumpValue(e.target.value),
+                onFocus: e => e.target.select(),
+                onKeyDown: e => { if (e.key === 'Enter') { jumpToPage(); e.preventDefault(); } }
+              }),
+              h('button', { type: 'button', className: 'btn btn-primary', onClick: jumpToPage, title: 'Valider' }, '✓')
+            )
+          )
+        ) : null
+        )
+      );
+
       // Ne charge les flux vidéo que lorsque les cartes approchent de la zone visible.
       // Cela évite de lancer simultanément des dizaines de flux sur une même page.
       React.useEffect(() => {
@@ -3520,19 +4570,37 @@
         }, { root: null, rootMargin: '250px 0px', threshold: 0.01 });
         videos.forEach(video => observer.observe(video));
         return () => observer.disconnect();
-      }, [pageKey]);
+      }, [pageKey, activeTab]);
+
+      const renderPerformerLinks = entry => {
+        const ids = Array.isArray(entry.performer_ids) ? entry.performer_ids : [];
+        const names = Array.isArray(entry.performer_names) ? entry.performer_names : [];
+        if (!ids.length) return names.join(', ') || 'Aucun performeur';
+        const Link = window.PluginApi.libraries.ReactRouterDOM.Link;
+        const children = [];
+        ids.forEach((id, index) => {
+          if (index) children.push(', ');
+          const name = names[index] || ('Performeur #' + id);
+          children.push(h(Link, {
+            className: 'io-native-performer-link',
+            to: '/performers/' + encodeURIComponent(id),
+            key: String(id) + ':' + index
+          }, name));
+        });
+        return children;
+      };
 
       const rows = pagedEntries.map(group => {
         const entry = group.entry;
         if (activeTab === 'images') {
           const imageUrl = '/images/' + encodeURIComponent(entry.image_id);
-          return h('article', { className: 'io-native-result', key: 'image:' + entry.image_id + ':' + entry.id },
+          return h('article', { className: 'io-native-result', key: 'image:' + entry.image_id + ':' + entry.id, style: { textAlign: 'left' } },
             h(window.PluginApi.libraries.ReactRouterDOM.Link, { className: 'io-native-thumb-link', to: imageUrl, title: 'Ouvrir l’image' },
               h('img', { className: 'io-native-thumb', src: '/image/' + encodeURIComponent(entry.image_id) + '/thumbnail', alt: '', loading: 'lazy' })),
-            h('div', { className: 'io-native-result-content' },
-              h('div', { className: 'io-native-result-performers' }, entry.performer_names.join(', ') || 'Aucun performeur'),
-              h(window.PluginApi.libraries.ReactRouterDOM.Link, { className: 'io-native-scene-link', to: imageUrl }, entry.image_title),
-              h('div', { className: 'io-native-result-meta' }, h('span', null, formatDate(entry.date)), h('span', null, 'Image'))));
+            h('div', { className: 'io-native-result-content', style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'flex-start', textAlign: 'left', width: '100%' } },
+              h('div', { className: 'io-native-result-performers', style: { alignSelf: 'flex-start', width: '100%', textAlign: 'left', marginLeft: 0, marginRight: 'auto' } }, renderPerformerLinks(entry)),
+              h('div', { className: 'io-native-result-meta', style: { alignSelf: 'flex-start', width: '100%', textAlign: 'left', marginLeft: 0, marginRight: 'auto' } }, h('span', null, formatDate(entry.date))),
+              h(window.PluginApi.libraries.ReactRouterDOM.Link, { className: 'io-native-scene-link', to: imageUrl, style: { alignSelf: 'flex-start', width: '100%', textAlign: 'left', marginLeft: 0, marginRight: 'auto' } }, entry.image_title)));
         }
         const groupedEntries = group.entries;
         const markerImage = entry.snapshot_data || (entry.marker_id
@@ -3541,7 +4609,7 @@
         const markerLabel = entry.marker_id ? (entry.marker_title || 'Marqueur associé') : 'Aucun marqueur associé';
         const sceneUrl = '/scenes/' + encodeURIComponent(entry.scene_id) +
           (entry.timestamp != null ? '?t=' + Math.floor(entry.timestamp) : '');
-        return h('article', { className: 'io-native-result', key: entry.scene_id + ':' + entry.id },
+        return h('article', { className: 'io-native-result', key: entry.scene_id + ':' + entry.id, style: { textAlign: 'left' } },
           h(window.PluginApi.libraries.ReactRouterDOM.Link, { className: 'io-native-thumb-link individual-o-marker-preview-host', to: sceneUrl, title: 'Ouvrir la scène au moment enregistré', style: { position: 'relative' } },
             entry.snapshot_data
               ? h('img', { className: 'io-native-thumb', src: entry.snapshot_data, alt: 'Capture vidéo au moment de l’O individuel', loading: 'lazy' })
@@ -3580,18 +4648,11 @@
                   }
                 })
               : h('div', { className: 'io-native-thumb-placeholder' }, 'O')),
-          h('div', { className: 'io-native-result-content' },
-            h('div', { className: 'io-native-result-performers' }, entry.performer_names.join(', ') || 'Aucun performeur'),
-            h(window.PluginApi.libraries.ReactRouterDOM.Link, { className: 'io-native-scene-link', to: sceneUrl }, entry.scene_title),
-            h('div', { className: 'io-native-result-meta' },
-              h('span', null, formatDate(entry.date)),
-              entry.timestamp == null ? null : h('span', { className: 'io-native-time-label' }, '▶ ' + formatTimestamp(entry.timestamp)),
-              entry.marker_id ? h('span', {
-                className: 'io-native-marker-label',
-                title: groupedMarkerSort
-                  ? group.count + ' O individuel(s) associé(s) à ce marqueur'
-                  : markerLabel
-              }, groupedMarkerSort ? markerLabel + ' · ' + group.count : markerLabel) : null)));
+          h('div', { className: 'io-native-result-content', style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'flex-start', textAlign: 'left', width: '100%' } },
+            h('div', { className: 'io-native-result-performers', style: { alignSelf: 'flex-start', width: '100%', textAlign: 'left', marginLeft: 0, marginRight: 'auto' } }, renderPerformerLinks(entry)),
+            h('div', { className: 'io-native-result-meta', style: { alignSelf: 'flex-start', width: '100%', textAlign: 'left', marginLeft: 0, marginRight: 'auto' } },
+              h('span', null, formatDate(entry.date))),
+            h(window.PluginApi.libraries.ReactRouterDOM.Link, { className: 'io-native-scene-link', to: sceneUrl, style: { alignSelf: 'flex-start', width: '100%', textAlign: 'left', marginLeft: 0, marginRight: 'auto' } }, entry.scene_title)));
       });
       // Render the autocomplete menu in viewport coordinates so it is not
       // clipped by the filter card or any Stash ancestor with overflow hidden.
@@ -3633,16 +4694,16 @@
         maxHeight: Math.max(120, window.innerHeight - sceneRect.bottom - 16) + 'px'
       } : {};
 
-      return h('div', { className: 'container-fluid io-native-page' },
-        h('div', { className: 'row align-items-center mb-3' },
-          h('div', { className: 'col' },
-            h('h2', { className: 'mb-1' }, 'Historique des O individuels'),
-            h('div', { className: 'text-muted' }, activeTab === 'scenes' ? 'Historique des O individuels enregistrés sur les scènes.' : 'Historique des O individuels enregistrés uniquement sur les images.')),
-          h('div', { className: 'col-auto' },
-            h('button', { className: 'btn btn-secondary', disabled: currentLoading, onClick: () => setRefreshKey(v => v + 1) }, 'Actualiser'))),
-        h('div', { className: 'io-history-tabs nav nav-tabs mb-3', role: 'tablist' },
-          h('button', { type: 'button', role: 'tab', 'aria-selected': activeTab === 'scenes', className: 'nav-link' + (activeTab === 'scenes' ? ' active' : ''), onClick: () => { setActiveTab('scenes'); setScene(''); setSelectedSceneId(''); } }, 'Scènes'),
-          h('button', { type: 'button', role: 'tab', 'aria-selected': activeTab === 'images', className: 'nav-link' + (activeTab === 'images' ? ' active' : ''), onClick: () => { setActiveTab('images'); setScene(''); setSelectedSceneId(''); } }, 'Images')),
+      return h('div', { className: 'container-fluid io-native-page' + (activeTab === 'images' ? ' io-native-images-tab' : ' io-native-scenes-tab') },
+        h('div', { className: 'io-history-tabs io-stats-tabs nav nav-tabs mb-3', role: 'tablist' },
+          h('button', { type: 'button', role: 'tab', 'aria-selected': activeTab === 'scenes', className: 'nav-link' + (activeTab === 'scenes' ? ' active' : ''), onClick: () => { setActiveTab('scenes'); setScene(''); setSelectedSceneId(''); } }, '🎬 Scènes'),
+          h('button', { type: 'button', role: 'tab', 'aria-selected': activeTab === 'images', className: 'nav-link' + (activeTab === 'images' ? ' active' : ''), onClick: () => { setActiveTab('images'); setScene(''); setSelectedSceneId(''); } }, '🖼️ Images'),
+          h('button', { type: 'button', role: 'tab', 'aria-selected': activeTab === 'statistics', className: 'nav-link' + (activeTab === 'statistics' ? ' active' : ''), onClick: () => { setActiveTab('statistics'); setScene(''); setSelectedSceneId(''); } }, '🏆 Palmarès')),
+        activeTab === 'statistics' ? h(IndividualOStatistics, {
+          sceneEntries: entries, imageEntries,
+          loading: loading || imageLoading,
+          error: error || imageError
+        }) : h(React.Fragment, null,
         activeTab === 'images' ? h('div', { className: 'd-flex align-items-center flex-wrap mb-3', style: { gap: '10px' } },
           h('button', { type: 'button', className: 'btn btn-outline-secondary', disabled: imageIndexScanning, onClick: startImageIndexRebuild }, imageIndexScanning ? 'Reconstruction en cours…' : 'Reconstruire l’index des images'),
           imageIndexScanning ? h('button', { type: 'button', className: 'btn btn-outline-danger', onClick: () => { imageIndexCancelRef.current = true; } }, 'Interrompre') : null,
@@ -3718,45 +4779,37 @@
             input('Au', to, setTo, 'date'),
             select('Ordre', sort, setSort, [{value:'desc',label:'Plus récents d’abord'},{value:'asc',label:'Plus anciens d’abord'},{value:'marker_desc',label:'Plus d’O associés d’abord'},{value:'marker_asc',label:'Moins d’O associés d’abord'}]),
             h('div', { className: 'io-native-reset-wrap' },
-              h('button', { className: 'btn btn-secondary', onClick: () => { setPerformer('');setSelectedPerformerId('');setPerformerSuggestions([]);setScene('');setSelectedSceneId('');setSceneSuggestions([]);setYear('');setMonth('');setFrom('');setTo('');setSort('desc'); } }, 'Réinitialiser')))),
+              h('button', { className: 'btn btn-secondary', onClick: () => { setPerformer('');setSelectedPerformerId('');setPerformerSuggestions([]);setScene('');setSelectedSceneId('');setSceneSuggestions([]);setYear('');setMonth('');setFrom('');setTo('');setSort('desc'); } }, 'Réinitialiser'),
+              h('button', { className: 'btn btn-secondary', disabled: currentLoading, onClick: () => setRefreshKey(v => v + 1) }, 'Actualiser')))),
         h('div', { className: 'io-native-results-toolbar' },
           h('div', { className: 'io-native-count' }, currentLoading ? 'Chargement de la bibliothèque…' :
             displayEntries.length + (ioIsFrench ? ' carte(s) · page ' : ' card(s) · page ') + safePage + ' / ' + pageCount + ' · ' + filtered.length + (ioIsFrench ? ' O individuel(s) filtré(s)' : ' individual O(s) filtered')),
-          !currentLoading && displayEntries.length > 0 ? h('nav', { className: 'io-native-pagination io-native-pagination-top', 'aria-label': 'Pagination historique — haut' },
-            h('button', { className: 'btn btn-secondary', disabled: safePage <= 1, onClick: () => setPage(1) }, '«'),
-            h('button', { className: 'btn btn-secondary', disabled: safePage <= 1, onClick: () => setPage(v => Math.max(1, v - 1)) }, '‹'),
-            h('span', null, ioIsFrench ? 'Page ' + safePage + ' sur ' + pageCount : 'Page ' + safePage + ' of ' + pageCount),
-            h('button', { className: 'btn btn-secondary', disabled: safePage >= pageCount, onClick: () => setPage(v => Math.min(pageCount, v + 1)) }, '›'),
-            h('button', { className: 'btn btn-secondary', disabled: safePage >= pageCount, onClick: () => setPage(pageCount) }, '»')) : null,
-          h('div', { className: 'io-native-page-size' },
-            h('label', null, 'Résultats par page'),
-            h('select', { className: 'form-control', value: pageSizeMode, onChange: e => setPageSizeMode(e.target.value) },
-              h('option', { value: '10' }, '10'), h('option', { value: '20' }, '20'),
-              h('option', { value: '50' }, '50'), h('option', { value: 'custom' }, 'Personnalisé')),
-            pageSizeMode === 'custom' ? h('input', { className: 'form-control io-native-custom-size', type: 'number',
-              min: '1', max: '500', value: customPageSize, onChange: e => setCustomPageSize(e.target.value),
-              'aria-label': 'Nombre personnalisé de résultats par page' }) : null),
-          h('div', { className: 'io-native-card-size-control' },
-            h('label', { htmlFor: 'io-native-card-width' }, 'Taille des marqueurs'),
-            h('input', {
-              id: 'io-native-card-width', type: 'range', min: '180', max: '500', step: '10',
-              value: markerCardWidth,
-              onChange: e => setMarkerCardWidth(parseInt(e.target.value, 10) || 260),
-              'aria-label': 'Largeur des cartes de marqueurs'
-            }),
-            h('span', null, markerCardWidth + ' px'))),
+          !currentLoading && displayEntries.length > 0 ? renderPagination('top') : null,
+          h('div', { className: 'io-native-toolbar-controls' },
+            h('div', { className: 'io-native-page-size' },
+              h('label', null, 'Résultats par page'),
+              h('select', { className: 'form-control', value: pageSizeMode, onChange: e => setPageSizeMode(e.target.value) },
+                h('option', { value: '10' }, '10'), h('option', { value: '20' }, '20'),
+                h('option', { value: '50' }, '50'), h('option', { value: 'custom' }, 'Personnalisé')),
+              pageSizeMode === 'custom' ? h('input', { className: 'form-control io-native-custom-size', type: 'number',
+                min: '1', max: '500', value: customPageSize, onChange: e => setCustomPageSize(e.target.value),
+                'aria-label': 'Nombre personnalisé de résultats par page' }) : null),
+            h('div', { className: 'io-native-card-size-control' },
+              h('label', { htmlFor: 'io-native-card-width' }, 'Taille des marqueurs'),
+              h('input', {
+                id: 'io-native-card-width', type: 'range', min: '280', max: '560', step: '10',
+                value: markerCardWidth,
+                onChange: e => setMarkerCardWidth(parseInt(e.target.value, 10) || 320),
+                'aria-label': 'Largeur des cartes de marqueurs'
+              }),
+              h('span', null, markerCardWidth + ' px')))),
         currentError ? h('div', { className: 'alert alert-danger' }, 'Erreur de chargement : ' + currentError) : null,
         !currentLoading && !currentError && !filtered.length ? h('div', { className: 'text-muted py-4' }, 'Aucun O individuel ne correspond à ces filtres.') : null,
         h('div', {
           className: 'io-native-results',
-          style: { gridTemplateColumns: 'repeat(auto-fill, minmax(' + markerCardWidth + 'px, 1fr))' }
+          style: { gridTemplateColumns: 'repeat(auto-fill, minmax(' + Math.max(280, markerCardWidth) + 'px, 1fr))' }
         }, rows),
-        !currentLoading && displayEntries.length > 0 ? h('nav', { className: 'io-native-pagination', 'aria-label': 'Pagination historique' },
-          h('button', { className: 'btn btn-secondary', disabled: safePage <= 1, onClick: () => setPage(1) }, '«'),
-          h('button', { className: 'btn btn-secondary', disabled: safePage <= 1, onClick: () => setPage(v => Math.max(1, v - 1)) }, '‹'),
-          h('span', null, ioIsFrench ? 'Page ' + safePage + ' sur ' + pageCount : 'Page ' + safePage + ' of ' + pageCount),
-          h('button', { className: 'btn btn-secondary', disabled: safePage >= pageCount, onClick: () => setPage(v => Math.min(pageCount, v + 1)) }, '›'),
-          h('button', { className: 'btn btn-secondary', disabled: safePage >= pageCount, onClick: () => setPage(pageCount) }, '»')) : null);
+        !currentLoading && displayEntries.length > 0 ? renderPagination('bottom') : null));
     }
 
     api.register.route('/plugin/individual-o/history', HistoryPage);
@@ -3801,7 +4854,7 @@
 
 
   // Lightweight runtime localization: French follows Stash; every other locale uses English.
-  const IO_TRANSLATIONS_EN = {"Enregistrer un O individuel":"Record an individual O","Enregistrer un O pour un ou plusieurs performeurs de cette scène":"Record an O for one or more performers in this scene","Historique d’O individuel":"Individual O history","Historique individuel":"Individual History","Historique des O individuels":"Individual O history","Historique des O individuels enregistrés sur les scènes.":"Individual O history recorded on scenes.","Historique des O individuels enregistrés uniquement sur les images.":"Individual O history recorded on images only.","Historique de cette scène ":"History for this scene ","Historique de cette image ":"History for this image ","Historique O individuel":"Individual O history","Scènes":"Scenes","Images":"Images","Actualiser":"Refresh","Performeur":"Performer","Nom du performeur":"Performer name","Titre de la scène ou de l’image":"Scene or image title","Titre de l’image":"Image title","Titre de la scène":"Scene title","Année":"Year","Plus récents d’abord":"Newest first","Plus anciens d’abord":"Oldest first","Plus d’O associés d’abord":"Most associated O first","Moins d’O associés d’abord":"Fewest associated O first","Chargement de la bibliothèque…":"Loading library…","Recherche…":"Searching…","Aucun performeur":"No performer","Aucun O individuel enregistré.":"No individual O recorded.","Aucun O individuel enregistré pour cette scène.":"No individual O recorded for this scene.","Aucun O individuel ne correspond à ces filtres.":"No individual O matches these filters.","Aucun marqueur associé":"No marker associated","Marqueur associé":"Associated marker","Marqueur":"Marker","Scène":"Scene","Image":"Image","O individuel":"Individual O","Modifier":"Edit","Supprimer":"Delete","Enregistrer":"Save","Annuler":"Cancel","Fermer":"Close","Réinitialiser":"Reset","Créer le marqueur et l’O":"Create marker and O","Enregistrer sans marqueur":"Save without marker","Enregistrement…":"Saving…","Date de l’O individuel":"Individual O date","Maintenant (date et heure actuelles)":"Now (current date and time)","Tu peux réutiliser un O classique pour plusieurs attributions individuelles.":"You can reuse a classic O for multiple individual assignments.","Aucun O classique enregistré dans cette scène.":"No classic O recorded in this scene.","À qui attribuer ce O ?":"Who should this O be assigned to?","Sélectionne au moins un performeur.":"Select at least one performer.","Comment veux-tu enregistrer cet O individuel ?":"How would you like to record this individual O?","La date de l’O classique sélectionné est invalide.":"The selected classic O date is invalid.","Le marqueur sélectionné est introuvable. Recharge la fenêtre.":"The selected marker could not be found. Reload the dialog.","Impossible de récupérer la position actuelle de la vidéo. Aucun marqueur n’a été créé.":"Could not retrieve the current video position. No marker was created.","O individuel et O classique enregistrés à la même date et heure.":"Individual O and classic O recorded at the same date and time.","Échec de l’enregistrement.":"Save failed.","Date ou heure invalide.":"Invalid date or time.","Position vidéo invalide.":"Invalid video position.","Date, heure ou position vidéo invalide. Utilise MM:SS ou HH:MM:SS pour la position.":"Invalid date, time, or video position. Use MM:SS or HH:MM:SS for the position.","Cette entrée n’existe plus. Recharge la fenêtre.":"This entry no longer exists. Reload the dialog.","Entrée introuvable.":"Entry not found.","Entrée introuvable dans cette scène.":"Entry not found in this scene.","Entrée introuvable dans cette image.":"Entry not found in this image.","Date et heure":"Date and time","Position vidéo (MM:SS ou HH:MM:SS)":"Video position (MM:SS or HH:MM:SS)","Position vidéo (MM:SS ou HH:MM:SS). Laisser vide pour supprimer.":"Video position (MM:SS or HH:MM:SS). Leave blank to remove.","Position vidéo (MM:SS ou HH:MM:SS). Vide pour supprimer.":"Video position (MM:SS or HH:MM:SS). Leave blank to remove.","Mois":"Month","Du":"From","Au":"To","Toutes les années":"All years","Tous les mois": "All months","Janvier":"January","Février":"February","Mars":"March","Avril":"April","Mai":"May","Juin":"June","Juillet":"July","Août":"August","Septembre":"September","Octobre":"October","Novembre":"November","Décembre":"December","Données actualisées":"Data refreshed","Ordre":"Sort order","Bibliothèque analysée":"Library scanned","Résultats par page":"Results per page","Personnalisé":"Custom","Nombre personnalisé de résultats par page":"Custom number of results per page","Taille des marqueurs":"Marker size","Largeur des cartes de marqueurs":"Marker card width","Pagination historique":"History pagination","Pagination historique — haut":"History pagination — top","Page ":"Page "," sur ":" of ","O individuel(s) filtré(s)":"filtered individual O"," résultat(s) affiché(s) · ":" result(s) displayed · ","O individuel(s) associé(s) à ce marqueur":"individual O associated with this marker","attribution(s) O individuel associée(s) à ce marqueur":"individual O assignment(s) associated with this marker","Consulter l’historique des O individuels":"View individual O history","O individuel enregistré, mais la création de l’O classique a échoué : ":"Individual O recorded, but classic O creation failed: ","O individuel enregistré. La synchronisation du O classique est désactivée dans les paramètres.":"Individual O recorded. Classic O synchronization is disabled in settings.","O individuel enregistré et compteur O classique de l’image incrémenté.":"Individual O recorded and the image classic O counter incremented.","O individuel enregistré, mais l’incrémentation du O classique a échoué : ":"Individual O recorded, but classic O increment failed: ","Aperçu du marqueur Splooge":"Splooge marker preview","O individuel enregistré sans marqueur Splooge associé.":"Individual O recorded without an associated Splooge marker.","Marqueur Splooge : ":"Splooge marker: ","O enregistré et associé au marqueur Splooge (":"O recorded and associated with the Splooge marker (","Supprimer cet O individuel ?":"Delete this individual O?","Cette entrée sera supprimée définitivement de l’historique.":"This entry will be permanently deleted from the history.","Modifier cet O individuel":"Edit this individual O","Supprimer cet O individuel":"Delete this individual O","Modifier la date, l’heure et la position vidéo":"Edit date, time, and video position","Supprimer cette entrée":"Delete this entry","Ouvrir l’image":"Open image","Ouvrir la scène au moment enregistré":"Open scene at recorded time","Date et heure (AAAA-MM-JJTHH:MM)":"Date and time (YYYY-MM-DDTHH:MM)","Erreur de chargement : ":"Loading error: ","Impossible de charger la scène : ":"Unable to load scene: ","Impossible de charger l’image : ":"Unable to load image: ","Impossible de modifier cette entrée : ":"Unable to edit this entry: ","Impossible de supprimer cette entrée : ":"Unable to delete this entry: ","Impossible de modifier la date : ":"Unable to edit the date: ","Impossible de supprimer cet O : ":"Unable to delete this O: ","Impossible de repositionner la vidéo : ":"Unable to seek video: ","Lecteur vidéo introuvable sur cette page.":"Video player not found on this page.","Titre du marqueur créé automatiquement":"Automatically created marker title","Étiquette principale du marqueur créé":"Primary tag for the created marker","Masquer les boutons Modifier / Supprimer":"Hide Edit / Delete buttons","Créer automatiquement un O classique sur les scènes":"Automatically create a classic O on scenes","Créer automatiquement un O classique sur les images":"Automatically create a classic O on images","Masquer le compteur individuel":"Hide individual counter","Masquer les compteurs des historiques latéraux et des marqueurs Splooge":"Hide counters in side histories and Splooge markers","Masquer les compteurs O classiques des performeurs":"Hide performers’ classic O counters","Proposer la création automatique d’un marqueur":"Offer automatic marker creation","Le tag doit déjà exister dans Stash. Saisis son nom exactement à l’identique (majuscules, accents et espaces compris) : il sera associé au marqueur créé automatiquement. Obligatoire : aucun tag prérempli.":"The tag must already exist in Stash. Enter its name exactly as it appears (including capitalization, accents, and spaces); it will be associated with the automatically created marker. Required: no default tag.","Enregistre les O individuels et synchronise la création automatique des O classiques natifs Stash.":"Records individual O entries and synchronizes the automatic creation of native Stash classic O entries.","Masque les boutons de modification et de suppression dans les historiques latéraux des scènes et des images. Désactivé par défaut : les boutons restent visibles.":"Hides the edit and delete buttons in scene and image side histories. Off by default: buttons remain visible.","Lorsque cette option est activée, un O classique natif Stash est créé en même temps qu’un O individuel enregistré avec la date et l’heure actuelles. Désactivée, seul l’O individuel est enregistré.":"When enabled, a native Stash classic O is created together with an individual O recorded using the current date and time. When disabled, only the individual O is recorded.","Lorsque cette option est activée, le compteur O classique natif Stash de l’image est incrémenté en même temps qu’un O individuel. Désactivée, seul l’O individuel est enregistré.":"When enabled, the image’s native Stash classic O counter is incremented together with an individual O. When disabled, only the individual O is recorded.","Masque les compteurs individuels sur les fiches de performeurs et leurs cartes. Désactivé par défaut : les compteurs restent visibles.":"Hides individual counters on performer pages and cards. Off by default: counters remain visible.","Masque les compteurs dans les historiques latéraux des scènes et des images, ainsi que sur les marqueurs Splooge et leurs aperçus. Désactivé par défaut : les compteurs restent visibles.":"Hides counters in scene and image side histories, as well as on Splooge markers and their previews. Off by default: counters remain visible.","Masque l’icône et le compteur O classique natif Stash sur les fiches et les cartes des performeurs. Désactivé par défaut : les compteurs restent visibles.":"Hides the native Stash classic O icon and counter on performer pages and cards. Off by default: counters remain visible.","Lorsqu’aucun marqueur correspondant n’est sélectionné, propose de créer un marqueur et l’associer à l’O individuel. Désactivé par défaut : enregistre l’O sans marqueur, sans afficher la proposition.":"When no matching marker is selected, offers to create a marker and associate it with the individual O. Off by default: saves the O without a marker and without showing the prompt.","Titre attribué au marqueur créé automatiquement. Ce même titre sert automatiquement à rechercher et afficher les marqueurs existants. Obligatoire : aucun titre prérempli.":"Title assigned to automatically created markers. The same title is used to find and display existing markers. Required: no default title.","Impossible de charger les performeurs : ":"Unable to load performers: ","Erreur HTTP lors du chargement des performeurs : ":"HTTP error while loading performers: ","Réponse FindPerformers invalide.":"Invalid FindPerformers response.","Erreur HTTP lors du chargement des marqueurs.":"HTTP error while loading markers.","Réponse FindSceneMarkers invalide.":"Invalid FindSceneMarkers response.","Scène introuvable.":"Scene not found.","Image introuvable.":"Image not found.","Aucun marqueur « ":"No marker titled “"," » sélectionné":"” selected","Tu peux créer automatiquement un marqueur « ":"You can automatically create a marker titled “"," » associé au tag principal « ":"” associated with the primary tag “"," » à la position actuelle de la vidéo, enregistrer l’O sans marqueur, ou annuler.":"” at the current video position, save the O without a marker, or cancel.","Le marqueur « ":"The marker “"," » est introuvable. Aucun marqueur n’a été créé.":"” could not be found. No marker was created.","Stash n’a pas confirmé la création du marqueur « ":"Stash did not confirm creation of marker “","Date de l’image — ":"Image date — ","Tu peux utiliser la date actuelle ou la date de l’image.":"You can use the current date or the image date.","Cliquer pour accéder au marqueur à ":"Click to open the marker at ","Accéder au marqueur à ":"Open marker at ","Aucun marqueur Splooge associé.":"No associated Splooge marker.","Analyse des scènes : ":"Scene scan: ","Échec du tri des marqueurs :":"Marker sorting failed: ","Échec du tri des performeurs :":"Performer sorting failed: ","Enregistrement impossible : ":"Unable to save: ","Impossible de compter les O associés aux marqueurs.":"Unable to count O entries associated with markers.","Gestion des O":"O Management","Choisir le marqueur ":"Choose the marker ","Date de l’O individuel":"Individual O date","Maintenant (date et heure actuelles)":"Now (current date and time)","Tu peux réutiliser un O classique pour plusieurs attributions individuelles.":"You can reuse a classic O for multiple individual assignments.","Aucun O classique enregistré dans cette scène.":"No classic O recorded in this scene.","À qui attribuer ce O ?":"Who should this O be assigned to?","Aucun performeur n’est associé à cette scène.":"No performer is associated with this scene.","Enregistrer un O":"Record an O","Historique de cette scène ":"History for this scene ","Historique de cette image ":"History for this image ","O individuels":"Individual O Count"};
+  const IO_TRANSLATIONS_EN = {"Filtrage des marqueurs dans la fenêtre des O individuels":"Marker filtering in the individual O dialog","Saisis l’une de ces valeurs (en minuscules) : tag, title ou all. tag (par défaut) affiche uniquement les marqueurs portant le tag principal ou secondaire configuré ci-dessous ; title affiche uniquement les marqueurs dont le titre correspond au « Titre du marqueur créé automatiquement » (sans tenir compte des majuscules/minuscules) ; all affiche tous les marqueurs de la scène, quels que soient leur titre et leurs tags. En mode all, aucun marqueur n’est associé automatiquement : tu dois le sélectionner manuellement dans la fenêtre des O individuels.":"Enter one of these values (lowercase): tag, title or all. tag (default) shows only markers with the primary or secondary tag configured below; title shows only markers whose title matches the ‘Automatically created marker title’ setting (case-insensitive); all shows every marker in the scene, regardless of title or tags. In all mode, no marker is associated automatically: you must select one manually in the individual O dialog.","Enregistrer un O individuel":"Record an individual O","Enregistrer un O pour un ou plusieurs performeurs de cette scène":"Record an O for one or more performers in this scene","Historique d’O individuel":"Individual O history","Historique individuel":"Individual History","Historique des O individuels":"Individual O history","Historique des O individuels enregistrés sur les scènes.":"Individual O history recorded on scenes.","Historique des O individuels enregistrés uniquement sur les images.":"Individual O history recorded on images only.","Historique de cette scène ":"History for this scene ","Historique de cette image":"Image history","Historique O individuel":"Individual O history","Scènes":"Scenes","Images":"Images","Actualiser":"Refresh","Performeur":"Performer","Nom du performeur":"Performer name","Titre de la scène ou de l’image":"Scene or image title","Titre de l’image":"Image title","Titre de la scène":"Scene title","Année":"Year","Plus récents d’abord":"Newest first","Plus anciens d’abord":"Oldest first","Plus d’O associés d’abord":"Most associated O first","Moins d’O associés d’abord":"Fewest associated O first","Chargement de la bibliothèque…":"Loading library…","Recherche…":"Searching…","Aucun performeur":"No performer","Aucun performeur n’est associé à cette image.":"No performer is associated with this image.","Aucun O individuel enregistré.":"No individual O recorded.","Aucun O individuel enregistré pour cette scène.":"No individual O recorded for this scene.","Aucun O individuel ne correspond à ces filtres.":"No individual O matches these filters.","Aucun marqueur associé":"No marker associated","Marqueur associé":"Associated marker","Marqueur":"Marker","Scène":"Scene","Image":"Image","O individuel":"Individual O","Modifier":"Edit","Supprimer":"Delete","Enregistrer":"Save","Annuler":"Cancel","Fermer":"Close","Réinitialiser":"Reset","Créer le marqueur et l’O":"Create marker and O","Enregistrer sans marqueur":"Save without marker","Enregistrement…":"Saving…","Date de l’O individuel":"Individual O date","Maintenant (date et heure actuelles)":"Now (current date and time)","Tu peux réutiliser un O classique pour plusieurs attributions individuelles.":"You can reuse a classic O for multiple individual assignments.","Aucun O classique enregistré dans cette scène.":"No classic O recorded in this scene.","À qui attribuer ce O ?":"Who should this O be assigned to?","Sélectionne au moins un performeur.":"Select at least one performer.","Comment veux-tu enregistrer cet O individuel ?":"How would you like to record this individual O?","La date de l’O classique sélectionné est invalide.":"The selected classic O date is invalid.","Le marqueur sélectionné est introuvable. Recharge la fenêtre.":"The selected marker could not be found. Reload the dialog.","Impossible de récupérer la position actuelle de la vidéo. Aucun marqueur n’a été créé.":"Could not retrieve the current video position. No marker was created.","O individuel et O classique enregistrés à la même date et heure.":"Individual O and classic O recorded at the same date and time.","Échec de l’enregistrement.":"Save failed.","Date ou heure invalide.":"Invalid date or time.","Position vidéo invalide.":"Invalid video position.","Date, heure ou position vidéo invalide. Utilise MM:SS ou HH:MM:SS pour la position.":"Invalid date, time, or video position. Use MM:SS or HH:MM:SS for the position.","Cette entrée n’existe plus. Recharge la fenêtre.":"This entry no longer exists. Reload the dialog.","Entrée introuvable.":"Entry not found.","Entrée introuvable dans cette scène.":"Entry not found in this scene.","Entrée introuvable dans cette image.":"Entry not found in this image.","Date et heure":"Date and time","Position vidéo (MM:SS ou HH:MM:SS)":"Video position (MM:SS or HH:MM:SS)","Position vidéo (MM:SS ou HH:MM:SS). Laisser vide pour supprimer.":"Video position (MM:SS or HH:MM:SS). Leave blank to remove.","Position vidéo (MM:SS ou HH:MM:SS). Vide pour supprimer.":"Video position (MM:SS or HH:MM:SS). Leave blank to remove.","Mois":"Month","Du":"From","Au":"To","Toutes les années":"All years","Tous les mois": "All months","Janvier":"January","Février":"February","Mars":"March","Avril":"April","Mai":"May","Juin":"June","Juillet":"July","Août":"August","Septembre":"September","Octobre":"October","Novembre":"November","Décembre":"December","Données actualisées":"Data refreshed","Ordre":"Sort order","Bibliothèque analysée":"Library scanned","Résultats par page":"Results per page","Personnalisé":"Custom","Nombre personnalisé de résultats par page":"Custom number of results per page","Taille des marqueurs":"Marker size","Largeur des cartes de marqueurs":"Marker card width","Pagination historique":"History pagination","Pagination historique — haut":"History pagination — top","Page ":"Page "," sur ":" of ","O individuel(s) filtré(s)":"filtered individual O"," résultat(s) affiché(s) · ":" result(s) displayed · ","O individuel(s) associé(s) à ce marqueur":"individual O associated with this marker","attribution(s) O individuel associée(s) à ce marqueur":"individual O assignment(s) associated with this marker","Consulter l’historique des O individuels":"View individual O history","O individuel enregistré, mais la création de l’O classique a échoué : ":"Individual O recorded, but classic O creation failed: ","O individuel enregistré. La synchronisation du O classique est désactivée dans les paramètres.":"Individual O recorded. Classic O synchronization is disabled in settings.","O individuel enregistré et compteur O classique de l’image incrémenté.":"Individual O recorded and the image classic O counter incremented.","O individuel enregistré, mais l’incrémentation du O classique a échoué : ":"Individual O recorded, but classic O increment failed: ","Aperçu du marqueur Splooge":"Splooge marker preview","O individuel enregistré sans marqueur Splooge associé.":"Individual O recorded without an associated Splooge marker.","Marqueur Splooge : ":"Splooge marker: ","O enregistré et associé au marqueur Splooge (":"O recorded and associated with the Splooge marker (","Supprimer cet O individuel ?":"Delete this individual O?","Cette entrée sera supprimée définitivement de l’historique.":"This entry will be permanently deleted from the history.","Modifier cet O individuel":"Edit this individual O","Supprimer cet O individuel":"Delete this individual O","Modifier la date, l’heure et la position vidéo":"Edit date, time, and video position","Supprimer cette entrée":"Delete this entry","Ouvrir l’image":"Open image","Ouvrir la scène au moment enregistré":"Open scene at recorded time","Date et heure (AAAA-MM-JJTHH:MM)":"Date and time (YYYY-MM-DDTHH:MM)","Erreur de chargement : ":"Loading error: ","Impossible de charger la scène : ":"Unable to load scene: ","Impossible de charger l’image : ":"Unable to load image: ","Impossible de modifier cette entrée : ":"Unable to edit this entry: ","Impossible de supprimer cette entrée : ":"Unable to delete this entry: ","Impossible de modifier la date : ":"Unable to edit the date: ","Impossible de supprimer cet O : ":"Unable to delete this O: ","Impossible de repositionner la vidéo : ":"Unable to seek video: ","Lecteur vidéo introuvable sur cette page.":"Video player not found on this page.","Titre du marqueur créé automatiquement":"Automatically created marker title","Étiquette principale du marqueur créé":"Primary tag for the created marker","Masquer les boutons Modifier / Supprimer":"Hide Edit / Delete buttons","Créer automatiquement un O classique sur les scènes":"Automatically create a classic O on scenes","Créer automatiquement un O classique sur les images":"Automatically create a classic O on images","Masquer le compteur individuel":"Hide individual counter","Masquer les compteurs des historiques latéraux et des marqueurs Splooge":"Hide counters in side histories and Splooge markers","Masquer les compteurs O classiques des performeurs":"Hide performers’ classic O counters","Proposer la création automatique d’un marqueur":"Offer automatic marker creation","Le tag doit déjà exister dans Stash. Saisis son nom exactement à l’identique (majuscules, accents et espaces compris) : il sera associé au marqueur créé automatiquement. Obligatoire : aucun tag prérempli.":"The tag must already exist in Stash. Enter its name exactly as it appears (including capitalization, accents, and spaces); it will be associated with the automatically created marker. Required: no default tag.","Enregistre les O individuels et synchronise la création automatique des O classiques natifs Stash.":"Records individual O entries and synchronizes the automatic creation of native Stash classic O entries.","Masque les boutons de modification et de suppression dans les historiques latéraux des scènes et des images. Désactivé par défaut : les boutons restent visibles.":"Hides the edit and delete buttons in scene and image side histories. Off by default: buttons remain visible.","Lorsque cette option est activée, un O classique natif Stash est créé en même temps qu’un O individuel enregistré avec la date et l’heure actuelles. Désactivée, seul l’O individuel est enregistré.":"When enabled, a native Stash classic O is created together with an individual O recorded using the current date and time. When disabled, only the individual O is recorded.","Lorsque cette option est activée, le compteur O classique natif Stash de l’image est incrémenté en même temps qu’un O individuel. Désactivée, seul l’O individuel est enregistré.":"When enabled, the image’s native Stash classic O counter is incremented together with an individual O. When disabled, only the individual O is recorded.","Masque les compteurs individuels sur les fiches de performeurs et leurs cartes. Désactivé par défaut : les compteurs restent visibles.":"Hides individual counters on performer pages and cards. Off by default: counters remain visible.","Masque les compteurs dans les historiques latéraux des scènes et des images, ainsi que sur les marqueurs Splooge et leurs aperçus. Désactivé par défaut : les compteurs restent visibles.":"Hides counters in scene and image side histories, as well as on Splooge markers and their previews. Off by default: counters remain visible.","Masque l’icône et le compteur O classique natif Stash sur les fiches et les cartes des performeurs. Désactivé par défaut : les compteurs restent visibles.":"Hides the native Stash classic O icon and counter on performer pages and cards. Off by default: counters remain visible.","Lorsqu’aucun marqueur correspondant n’est sélectionné, propose de créer un marqueur et l’associer à l’O individuel. Désactivé par défaut : enregistre l’O sans marqueur, sans afficher la proposition.":"When no matching marker is selected, offers to create a marker and associate it with the individual O. Off by default: saves the O without a marker and without showing the prompt.","Titre attribué au marqueur créé automatiquement. Ce même titre sert automatiquement à rechercher et afficher les marqueurs existants. Obligatoire : aucun titre prérempli.":"Title assigned to automatically created markers. The same title is used to find and display existing markers. Required: no default title.","Impossible de charger les performeurs : ":"Unable to load performers: ","Erreur HTTP lors du chargement des performeurs : ":"HTTP error while loading performers: ","Réponse FindPerformers invalide.":"Invalid FindPerformers response.","Erreur HTTP lors du chargement des marqueurs.":"HTTP error while loading markers.","Réponse FindSceneMarkers invalide.":"Invalid FindSceneMarkers response.","Scène introuvable.":"Scene not found.","Image introuvable.":"Image not found.","Aucun marqueur « ":"No marker titled “"," » sélectionné":"” selected","Tu peux créer automatiquement un marqueur « ":"You can automatically create a marker titled “"," » associé au tag principal « ":"” associated with the primary tag “"," » à la position actuelle de la vidéo, enregistrer l’O sans marqueur, ou annuler.":"” at the current video position, save the O without a marker, or cancel.","Le marqueur « ":"The marker “"," » est introuvable. Aucun marqueur n’a été créé.":"” could not be found. No marker was created.","Stash n’a pas confirmé la création du marqueur « ":"Stash did not confirm creation of marker “","Date de l’image — ":"Image date — ","Tu peux utiliser la date actuelle ou la date de l’image.":"You can use the current date or the image date.","Cliquer pour accéder au marqueur à ":"Click to open the marker at ","Accéder au marqueur à ":"Open marker at ","Aucun marqueur Splooge associé.":"No associated Splooge marker.","Analyse des scènes : ":"Scene scan: ","Échec du tri des marqueurs :":"Marker sorting failed: ","Échec du tri des performeurs :":"Performer sorting failed: ","Enregistrement impossible : ":"Unable to save: ","Impossible de compter les O associés aux marqueurs.":"Unable to count O entries associated with markers.","Gestion des O":"O Management","Choisir le marqueur ":"Choose the marker ","Date de l’O individuel":"Individual O date","Maintenant (date et heure actuelles)":"Now (current date and time)","Tu peux réutiliser un O classique pour plusieurs attributions individuelles.":"You can reuse a classic O for multiple individual assignments.","Aucun O classique enregistré dans cette scène.":"No classic O recorded in this scene.","À qui attribuer ce O ?":"Who should this O be assigned to?","Aucun performeur n’est associé à cette scène.":"No performer is associated with this scene.","Enregistrer un O":"Record an O","Historique de cette scène ":"History for this scene ","Historique de cette image ":"History for this image ","O individuels":"Individual O Count"};
   let ioIsFrench = true;
   let ioLocalizationObserver = null;
   function ioTranslateText(value) {
@@ -3886,9 +4939,24 @@
     window.addEventListener('popstate', scheduleScan);
     scheduleScan();
     registerGlobalHistoryRoute();
-    if (new URLSearchParams(window.location.search).get('individual-o-history') === '1') {
-      window.history.replaceState({ individualOHistory: true }, '', '/plugin/individual-o/history');
-      window.dispatchEvent(new PopStateEvent('popstate', { state: { individualOHistory: true } }));
+    // A direct refresh must start at the Stash root (the server does not
+    // resolve the client-only /plugin/... URL on its own). Once Stash is loaded,
+    // activate the registered React route. HistoryPage then silently restores
+    // the query-string URL so the next refresh is server-resolvable as well.
+    const activateHistoryFallback = () => {
+      if (new URLSearchParams(window.location.search).get('individual-o-history') !== '1') return;
+      const routeState = Object.assign({}, window.history.state || {}, { individualOHistory: true });
+      window.history.replaceState(routeState, '', '/plugin/individual-o/history');
+      window.dispatchEvent(new PopStateEvent('popstate', { state: routeState }));
+    };
+    activateHistoryFallback();
+    if (!window.__individualOHistoryFallbackListener) {
+      window.addEventListener('popstate', () => {
+        // Browser Back can return to the root fallback URL. Re-enter the plugin
+        // route without adding another history entry.
+        activateHistoryFallback();
+      });
+      window.__individualOHistoryFallbackListener = true;
     }
     installGlobalHistoryLauncher();
     if (window.PluginApi && window.PluginApi.Event && typeof window.PluginApi.Event.on === 'function') {

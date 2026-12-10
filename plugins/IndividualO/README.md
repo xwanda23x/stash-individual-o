@@ -1,3 +1,10 @@
+## Version 0.9.24
+
+- Ajout du paramètre « Sélectionner automatiquement tous les performeurs ».
+- Lorsque l’option est activée, la case « Tout sélectionner » est cochée à l’ouverture de la fenêtre de création des O et tous les performeurs associés à la scène sont présélectionnés.
+- L’option est désactivée par défaut ; la sélection manuelle et la possibilité de cocher/décocher individuellement les performeurs restent disponibles.
+- Ajout de la traduction anglaise du nouveau paramètre et de sa description.
+
 ## Version 0.9.23
 
 - Clarification de l’aide du paramètre « Filtrage des marqueurs dans la fenêtre des O individuels » : les trois valeurs acceptées (`tag`, `title` et `all`) sont explicitement énumérées dès le début de la description.

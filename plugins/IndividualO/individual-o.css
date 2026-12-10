@@ -12,6 +12,9 @@
 .individual-o-content { padding:20px 22px 24px; }
 .individual-o-scene-title { margin-bottom:20px; color:#fff; font-size:16px; font-weight:700; }
 .individual-o-section-title { margin:10px 0 12px; color:#cbd5e1; font-size:13px; font-weight:800; text-transform:uppercase; letter-spacing:.5px; }
+.individual-o-select-all-wrap { margin:0 0 9px; }
+.individual-o-select-all { display:inline-flex; align-items:center; gap:8px; padding:7px 10px; border:1px solid #536173; border-radius:7px; background:#303a47; color:#f1f5f9; font-size:12px; font-weight:700; cursor:pointer; }
+.individual-o-select-all input { width:16px; height:16px; accent-color:#6fa7ed; }
 .individual-o-performers { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 .individual-o-performer { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid #46515f; border-radius:7px; background:#303a47; cursor:pointer; }
 .individual-o-performer input { width:16px; height:16px; accent-color:#6fa7ed; }

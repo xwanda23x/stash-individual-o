@@ -1,6 +1,6 @@
 name: Individual O
 description: Enregistre les O individuels et synchronise la création automatique des O classiques natifs Stash.
-version: "0.9.23"
+version: "0.9.24"
 ui:
   javascript:
     - individual-o.js
@@ -38,6 +38,10 @@ settings:
   promptMarkerCreation:
     displayName: Proposer la création automatique d’un marqueur
     description: "Lorsqu’aucun marqueur correspondant n’est sélectionné, propose de créer un marqueur et l’associer à l’O individuel. Désactivé par défaut : enregistre l’O sans marqueur, sans afficher la proposition."
+    type: BOOLEAN
+  selectAllPerformersByDefault:
+    displayName: Sélectionner automatiquement tous les performeurs
+    description: "Lorsque cette option est activée, la case « Tout sélectionner » est cochée à chaque ouverture de la fenêtre de création des O individuels et tous les performeurs de la scène sont présélectionnés. Désactivée par défaut : aucun performeur n’est présélectionné."
     type: BOOLEAN
   markerSelectionMode:
     displayName: Filtrage des marqueurs dans la fenêtre des O individuels

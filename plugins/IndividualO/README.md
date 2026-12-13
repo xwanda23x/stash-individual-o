@@ -1,5 +1,16 @@
+## Version 0.9.27
+
+- Nouvelle palette de couleurs pour l’agenda mensuel : 1 O conserve le vert actuel, puis les niveaux 2 et 3 passent progressivement par des nuances turquoise, jusqu’au bleu au niveau 4.
+- À partir de 4 O, la couleur est plafonnée et reste identique pour 5 O ou davantage.
+
+## Version 0.9.25
+
+- Amélioration du code couleur de l’agenda mensuel : les journées avec 1, 2, 3 et 4 O individuels disposent désormais de quatre teintes nettement différenciées.
+- À partir de 4 O, la couleur reste identique (4, 5, 6 O ou davantage).
+
 ## Version 0.9.24
 
+- Renommage de l’entrée de navigation principale « Historique O individuel » en « Individual O », quelle que soit la langue de Stash.
 - Ajout du paramètre « Sélectionner automatiquement tous les performeurs ».
 - Lorsque l’option est activée, la case « Tout sélectionner » est cochée à l’ouverture de la fenêtre de création des O et tous les performeurs associés à la scène sont présélectionnés.
 - L’option est désactivée par défaut ; la sélection manuelle et la possibilité de cocher/décocher individuellement les performeurs restent disponibles.

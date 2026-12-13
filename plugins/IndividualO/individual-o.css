@@ -2515,3 +2515,26 @@
 .io-statistics .io-stats-month-stage {
   min-height: 405px !important;
 }
+
+
+/* 0.9.26 — Agenda: dégradé chromatique du vert au bleu, plafonné à 4+ O. */
+.io-stats-calendar-wrap .io-stats-day.intensity-1 {
+  background:#176b52;
+  border-color:#329477;
+  color:#fff;
+}
+.io-stats-calendar-wrap .io-stats-day.intensity-2 {
+  background:#176b68;
+  border-color:#32949a;
+  color:#fff;
+}
+.io-stats-calendar-wrap .io-stats-day.intensity-3 {
+  background:#176b80;
+  border-color:#3291b0;
+  color:#fff;
+}
+.io-stats-calendar-wrap .io-stats-day.intensity-4 {
+  background:#176b98;
+  border-color:#328abf;
+  color:#fff;
+}

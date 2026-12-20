@@ -2538,3 +2538,900 @@
   border-color:#328abf;
   color:#fff;
 }
+
+/* Performer profile: dedicated Individual O tab */
+.individual-o-performer-history-tab { padding: 10px 0 18px; }
+.individual-o-performer-history-summary { display:flex; flex-wrap:wrap; gap:18px; margin:0 0 16px; padding:10px 12px; border:1px solid var(--bs-border-color,#495057); border-radius:6px; color:var(--bs-secondary-color,#adb5bd); font-size:13px; }
+.individual-o-performer-history-section { margin:2px 0 22px; }
+.individual-o-performer-history-section h3 { margin:0 0 10px; padding-bottom:8px; border-bottom:1px solid var(--bs-border-color,#495057); color:var(--bs-body-color,#f8f9fa); font-size:15px; font-weight:700; }
+.individual-o-performer-entry-list { display:flex; flex-direction:column; gap:0; }
+.individual-o-performer-entry { display:flex; align-items:center; gap:12px; min-width:0; padding:10px 8px; border-bottom:1px solid var(--bs-border-color,#3c4652); }
+.individual-o-performer-entry-thumb { display:block; flex:0 0 150px; width:150px; aspect-ratio:16/9; overflow:hidden; border-radius:5px; background:rgba(128,128,128,.15); }
+.individual-o-performer-entry-thumb img { display:block; width:100%; height:100%; object-fit:cover; }
+.individual-o-performer-entry-thumb img.is-unavailable { visibility:hidden; }
+.individual-o-performer-entry-main { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:4px; }
+.individual-o-performer-entry-title { color:var(--bs-body-color,#f8f9fa); font-size:14px; font-weight:650; text-decoration:none; overflow-wrap:anywhere; }
+.individual-o-performer-entry-title:hover { text-decoration:underline; }
+.individual-o-performer-entry-subtitle,.individual-o-performer-entry-date { color:var(--bs-secondary-color,#adb5bd); font-size:12px; }
+.individual-o-performer-entry-subtitle a { color:inherit; text-decoration:none; }
+.individual-o-performer-entry-subtitle a:hover { text-decoration:underline; }
+.individual-o-performer-entry-count { display:flex; align-items:center; justify-content:center; gap:5px; flex:0 0 auto; min-width:42px; color:var(--bs-body-color,#f8f9fa); font-size:14px; }
+.individual-o-performer-entry-count .individual-o-icon { width:20px; height:20px; }
+.individual-o-performer-history-loading { padding:20px 8px; color:var(--bs-secondary-color,#adb5bd); }
+@media(max-width:600px) {
+  .individual-o-performer-entry { gap:8px; padding:8px 4px; }
+  .individual-o-performer-entry-thumb { flex-basis:100px; width:100px; }
+  .individual-o-performer-entry-title { font-size:13px; }
+}
+
+
+/* Performer Individual O tab: clean animated marker thumbnails, matching Stash's marker grid. */
+.individual-o-performer-marker-toolbar {
+  display:flex;
+  justify-content:flex-end;
+  align-items:center;
+  margin:0 0 8px;
+}
+.individual-o-performer-marker-toolbar .io-native-card-size-control {
+  min-width:220px;
+}
+.individual-o-performer-marker-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
+  gap:4px;
+  align-items:start;
+}
+@media(max-width:600px) {
+  .individual-o-performer-marker-toolbar { justify-content:stretch; }
+  .individual-o-performer-marker-toolbar .io-native-card-size-control { width:100%; }
+  .individual-o-performer-marker-toolbar .io-native-card-size-control input[type="range"] { flex:1; }
+}
+.individual-o-performer-marker-item {
+  display:block;
+  min-width:0;
+  color:inherit;
+  text-decoration:none !important;
+}
+.individual-o-performer-marker-preview {
+  position:relative;
+  width:100%;
+  aspect-ratio:16/9;
+  overflow:hidden;
+  background:#111;
+}
+.individual-o-performer-marker-preview.portrait { aspect-ratio:3/4; }
+.individual-o-performer-marker-image,
+.individual-o-performer-marker-video {
+  position:absolute;
+  inset:0;
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+.individual-o-performer-marker-video { opacity:0; transition:opacity .15s ease; }
+.individual-o-performer-marker-video[data-preview-loaded="1"] { opacity:1; }
+.individual-o-performer-marker-preview .individual-o-marker-preview-count {
+  position:absolute !important;
+  top:7px !important;
+  right:7px !important;
+  z-index:5 !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  gap:3px !important;
+  color:#fff !important;
+  font:400 12px/1.2 sans-serif !important;
+  text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 3px rgba(0,0,0,.8) !important;
+  pointer-events:none !important;
+}
+.individual-o-performer-marker-preview .individual-o-marker-preview-count svg {
+  width:14px !important;
+  height:14px !important;
+  color:#fff !important;
+}
+.individual-o-performer-marker-preview .individual-o-marker-preview-count strong { font-weight:600; }
+@media(max-width:600px) {
+  .individual-o-performer-marker-grid { grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:3px; }
+}
+/* Performer Individual O browser: mirror Stash's native FilteredListToolbar and pagination layout. */
+.individual-o-performer-marker-browser-toolbar,
+.io-performer-marker-native-toolbar {
+  align-items:center;
+  background-color:var(--bs-body-bg);
+  display:flex;
+  flex-wrap:wrap;
+  gap:.5rem;
+  justify-content:center;
+  /* Match Stash's native .filtered-list-toolbar vertical rhythm. */
+  margin:-.5rem 0 0;
+  padding:.5rem 0;
+  width:100%;
+}
+.io-performer-marker-native-toolbar > .search-term-input {
+  flex:0 1 180px;
+  height:34px;
+  margin:0;
+  min-width:150px;
+  width:180px;
+}
+.io-performer-marker-native-toolbar > .btn-group,
+.io-performer-marker-native-toolbar > .page-size-selector,
+.io-performer-marker-native-toolbar > .io-performer-marker-sort-group {
+  flex:0 0 auto;
+  margin:0;
+}
+.io-performer-marker-native-toolbar .filter-button {
+  align-items:center;
+  display:inline-flex;
+  height:34px;
+  justify-content:center;
+  min-width:38px;
+}
+.io-performer-marker-native-toolbar .io-performer-marker-sort-group select {
+  height:34px;
+  min-width:90px;
+  max-width:145px;
+  padding:.25rem 1.65rem .25rem .5rem;
+  width:auto;
+}
+.io-performer-marker-native-toolbar .io-performer-marker-sort-direction {
+  align-items:center;
+  display:inline-flex !important;
+  flex:0 0 38px;
+  height:34px;
+  justify-content:center;
+  min-width:38px;
+  padding:.25rem .5rem;
+  visibility:visible !important;
+}
+.io-performer-marker-native-toolbar .io-performer-marker-sort-direction .io-sort-direction-icon {
+  display:block;
+  flex:0 0 18px;
+  height:18px;
+  overflow:visible;
+  width:18px;
+}
+.io-performer-marker-native-toolbar .io-performer-marker-sort-direction .io-sort-direction-icon path {
+  fill:none;
+  stroke:currentColor;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  stroke-width:1.7;
+}
+.io-performer-marker-native-toolbar .page-size-selector select {
+  height:34px;
+  min-width:90px;
+  padding:.25rem 1.65rem .25rem .5rem;
+  width:auto;
+}
+.io-performer-marker-native-toolbar .io-native-card-size-control {
+  flex:0 0 auto;
+  min-width:60px;
+}
+.io-performer-marker-native-toolbar .io-native-card-size-control input[type="range"] {
+  width:60px;
+}
+.io-performer-marker-filter-panel {
+  align-items:end;
+  background:var(--bs-tertiary-bg,rgba(0,0,0,.12));
+  border:1px solid var(--bs-border-color,#495057);
+  border-radius:5px;
+  display:none;
+  flex-wrap:wrap;
+  gap:10px;
+  margin:0 auto .5rem;
+  max-width:100%;
+  padding:10px;
+}
+.io-performer-marker-filter-panel.show { display:flex; }
+.io-performer-marker-filter-panel label {
+  color:var(--bs-secondary-color,#adb5bd);
+  display:flex;
+  flex-direction:column;
+  font-size:12px;
+  gap:4px;
+  min-width:130px;
+}
+.io-performer-marker-filter-panel .form-control { min-width:130px; }
+.io-performer-marker-pagination-container {
+  align-items:center;
+  display:flex;
+  flex-direction:column;
+  gap:.5rem;
+  justify-content:center;
+  margin:0 auto .75rem;
+  text-align:center;
+}
+.io-performer-marker-pagination .btn-group {
+  display:flex;
+  justify-content:center;
+}
+.io-performer-marker-pagination .btn-group {
+  margin-bottom:0;
+}
+.io-performer-marker-pagination .btn {
+  /* Keep Stash's native .btn dimensions and typography. */
+  min-width:0;
+}
+.io-performer-marker-pagination .page-count,
+.io-performer-marker-pagination .io-performer-marker-page-select {
+  min-width:68px;
+  text-align:center;
+  width:auto;
+}
+.io-performer-marker-pagination .io-performer-marker-page-select {
+  border-radius:0;
+  max-width:85px;
+}
+.io-performer-marker-summary {
+  display:block;
+  line-height:1.35;
+  margin:0;
+  text-align:center;
+}
+@media(max-width:700px) {
+  .io-performer-marker-native-toolbar { justify-content:center; }
+  .io-performer-marker-native-toolbar > .search-term-input { flex:1 1 100%; width:100%; }
+  .io-performer-marker-native-toolbar .io-native-card-size-control { flex:1 1 100%; justify-content:center; }
+}
+
+/* Compact performer marker toolbar: keep the resize slider, without visible search/size labels. */
+.io-performer-marker-native-toolbar .io-native-card-size-control {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-width:60px;
+  margin:0;
+  padding:0;
+}
+.io-performer-marker-native-toolbar .io-native-card-size-control input[type="range"] {
+  display:block;
+  width:60px;
+  margin:0;
+}
+.io-performer-marker-pagination-container {
+  border:0 !important;
+  border-top:0 !important;
+  box-shadow:none !important;
+  padding-top:0 !important;
+  margin-top:0 !important;
+  gap:.25rem;
+}
+.io-performer-marker-pagination-container::before,
+.io-performer-marker-pagination-container::after {
+  display:none !important;
+  content:none !important;
+}
+
+/* 0.9.34: remove the unused filter control and all separators around the marker pagination summary. */
+.io-performer-marker-pagination-container,
+.io-performer-marker-pagination-container nav,
+.io-performer-marker-pagination-container .io-performer-marker-summary {
+  border:0 !important;
+  border-top:0 !important;
+  border-bottom:0 !important;
+  box-shadow:none !important;
+  outline:0 !important;
+}
+.io-performer-marker-pagination-container::before,
+.io-performer-marker-pagination-container::after,
+.io-performer-marker-pagination-container nav::before,
+.io-performer-marker-pagination-container nav::after,
+.io-performer-marker-pagination-container .io-performer-marker-summary::before,
+.io-performer-marker-pagination-container .io-performer-marker-summary::after {
+  content:none !important;
+  display:none !important;
+  border:0 !important;
+}
+
+/* 0.9.38: performer Individual O tab — independent top and bottom pagination. */
+.io-performer-marker-native-toolbar {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:.5rem;
+  width:100%;
+}
+.io-performer-marker-native-toolbar .io-performer-marker-pagination-top {
+  display:flex;
+  flex:0 0 auto;
+  justify-content:flex-start;
+  margin:0;
+}
+.io-performer-marker-toolbar-controls {
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  flex:0 1 auto;
+  flex-wrap:wrap;
+  gap:.5rem;
+  margin-left:auto;
+}
+.io-performer-marker-pagination-bottom-container {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:.35rem;
+  margin:.75rem 0 1rem;
+  width:100%;
+}
+.io-performer-marker-pagination-bottom {
+  display:flex;
+  justify-content:flex-start;
+  margin:0;
+}
+.io-performer-marker-pagination-bottom-container .io-performer-marker-summary {
+  text-align:left;
+  margin:0;
+}
+.io-performer-marker-pagination .btn-group {
+  margin:0;
+}
+@media(max-width:700px) {
+  .io-performer-marker-native-toolbar { justify-content:flex-start; }
+  .io-performer-marker-toolbar-controls { margin-left:0; justify-content:flex-start; }
+}
+
+
+/* 0.9.39 — keep performer pagination and toolbar controls together at center. */
+#individual-o-performer-history-tab .io-performer-marker-native-toolbar {
+  justify-content: center !important;
+  gap: 12px !important;
+}
+#individual-o-performer-history-tab .io-performer-marker-toolbar-controls {
+  margin-left: 0 !important;
+  justify-content: center !important;
+  flex: 0 0 auto !important;
+}
+#individual-o-performer-history-tab .io-performer-marker-pagination-top {
+  justify-content: center !important;
+}
+@media (max-width: 700px) {
+  #individual-o-performer-history-tab .io-performer-marker-native-toolbar {
+    justify-content: center !important;
+  }
+  #individual-o-performer-history-tab .io-performer-marker-toolbar-controls {
+    margin-left: 0 !important;
+    justify-content: center !important;
+  }
+}
+
+
+/* 0.9.40 — performer awards launcher: remove badge frame and inherit counter typography. */
+#performer-page .individual-o-performer-awards .individual-o-awards-launcher {
+  min-height:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:0 !important;
+  background:transparent !important;
+  box-shadow:none !important;
+  color:inherit !important;
+  font:inherit !important;
+  line-height:inherit !important;
+  gap:4px !important;
+  cursor:pointer !important;
+}
+#performer-page .individual-o-performer-awards .individual-o-awards-launcher:hover {
+  border:0 !important;
+  background:transparent !important;
+  color:inherit !important;
+  filter:brightness(1.12);
+}
+#performer-page .individual-o-performer-awards .individual-o-awards-launcher:focus-visible {
+  outline:2px solid var(--bs-primary,#5b9cff) !important;
+  outline-offset:3px !important;
+  border-radius:3px !important;
+}
+#performer-page .individual-o-performer-awards .individual-o-awards-launcher-icon {
+  font-size:1em !important;
+  line-height:inherit !important;
+}
+#performer-page .individual-o-performer-awards .individual-o-awards-launcher strong {
+  font:inherit !important;
+  font-size:inherit !important;
+  font-weight:inherit !important;
+  line-height:inherit !important;
+}
+
+
+/* 0.9.41 — performer Individual O pagination hierarchy and centered marker rows. */
+#individual-o-performer-history-tab .io-performer-marker-pagination-top-container {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:.25rem;
+  flex:0 0 auto;
+  text-align:center;
+}
+#individual-o-performer-history-tab .io-performer-marker-pagination-top-container .io-performer-marker-summary {
+  display:block;
+  margin:0;
+  text-align:center;
+  line-height:1.35;
+}
+#individual-o-performer-history-tab .io-performer-marker-pagination-bottom-container {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  margin:.75rem 0 1rem;
+  text-align:center;
+}
+#individual-o-performer-history-tab .io-performer-marker-pagination-bottom {
+  justify-content:center;
+  width:100%;
+}
+#individual-o-performer-history-tab .individual-o-performer-marker-grid {
+  justify-content:center !important;
+  justify-items:stretch;
+}
+
+
+/* 0.9.43 — final performer toolbar/grid layout correction. */
+#individual-o-performer-history-tab .io-performer-marker-native-toolbar {
+  display:flex !important;
+  flex-flow:row nowrap !important;
+  align-items:flex-start !important;
+  justify-content:center !important;
+  gap:12px !important;
+  width:100% !important;
+  margin-left:auto !important;
+  margin-right:auto !important;
+}
+#individual-o-performer-history-tab .io-performer-marker-pagination-top-container {
+  display:flex !important;
+  flex:0 0 auto !important;
+  flex-direction:column !important;
+  align-items:center !important;
+  justify-content:flex-start !important;
+  margin:0 !important;
+}
+#individual-o-performer-history-tab .io-performer-marker-toolbar-controls {
+  display:flex !important;
+  flex:0 0 auto !important;
+  flex-flow:row nowrap !important;
+  align-items:center !important;
+  justify-content:flex-start !important;
+  gap:8px !important;
+  margin:0 !important;
+}
+#individual-o-performer-history-tab .individual-o-performer-marker-grid {
+  display:grid !important;
+  justify-content:center !important;
+  justify-items:stretch !important;
+  width:100% !important;
+  margin-left:auto !important;
+  margin-right:auto !important;
+}
+#individual-o-performer-history-tab .individual-o-performer-marker-grid > * {
+  width:100% !important;
+  min-width:0 !important;
+}
+@media (max-width: 760px) {
+  #individual-o-performer-history-tab .io-performer-marker-native-toolbar {
+    flex-wrap:wrap !important;
+  }
+  #individual-o-performer-history-tab .io-performer-marker-toolbar-controls {
+    flex-wrap:wrap !important;
+    justify-content:center !important;
+  }
+}
+
+
+/* 0.9.44 — use wrapping flex rows so every incomplete row is independently centered. */
+#individual-o-performer-history-tab .individual-o-performer-marker-grid {
+  display:flex !important;
+  flex-flow:row wrap !important;
+  justify-content:center !important;
+  align-items:flex-start !important;
+  gap:4px !important;
+  width:100% !important;
+  margin-left:auto !important;
+  margin-right:auto !important;
+}
+#individual-o-performer-history-tab .individual-o-performer-marker-grid > .individual-o-performer-marker-item {
+  display:block !important;
+  box-sizing:border-box !important;
+  flex:0 0 var(--io-performer-marker-width, 240px) !important;
+  width:var(--io-performer-marker-width, 240px) !important;
+  max-width:100% !important;
+  min-width:0 !important;
+}
+
+
+/* 0.9.45 — center the top pagination on the full row and pin sort controls to the right. */
+#individual-o-performer-history-tab .io-performer-marker-native-toolbar {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr) !important;
+  grid-template-rows:auto !important;
+  grid-auto-flow:row !important;
+  align-items:start !important;
+  justify-content:stretch !important;
+  justify-items:stretch !important;
+  column-gap:12px !important;
+  row-gap:0 !important;
+  width:100% !important;
+}
+#individual-o-performer-history-tab .io-performer-marker-pagination-top-container {
+  grid-column:2 !important;
+  grid-row:1 !important;
+  justify-self:center !important;
+  align-self:start !important;
+  min-width:max-content !important;
+  margin:0 !important;
+}
+#individual-o-performer-history-tab .io-performer-marker-toolbar-controls {
+  grid-column:3 !important;
+  grid-row:1 !important;
+  justify-self:end !important;
+  align-self:start !important;
+  display:flex !important;
+  flex-flow:row nowrap !important;
+  align-items:center !important;
+  justify-content:flex-end !important;
+  gap:8px !important;
+  min-width:max-content !important;
+  margin:0 !important;
+}
+@media (max-width:760px) {
+  #individual-o-performer-history-tab .io-performer-marker-native-toolbar {
+    grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr) !important;
+    column-gap:6px !important;
+  }
+  #individual-o-performer-history-tab .io-performer-marker-toolbar-controls {
+    grid-column:1 / -1 !important;
+    grid-row:2 !important;
+    justify-self:center !important;
+    flex-wrap:wrap !important;
+    min-width:0 !important;
+    margin-top:8px !important;
+  }
+}
+
+
+/* 0.9.46 — match Stash SortBySelect: plain dropdown caret + standalone caret direction. */
+#individual-o-performer-history-tab .io-performer-marker-sort-field { display:inline-flex; position:relative; flex:0 0 auto; }
+#individual-o-performer-history-tab .io-performer-marker-sort-group select { appearance:none !important; -webkit-appearance:none !important; background-image:none !important; padding-right:1.75rem !important; }
+#individual-o-performer-history-tab .io-performer-marker-sort-field::after { content:""; position:absolute; right:.65rem; top:50%; width:0; height:0; border-left:4px solid transparent; border-right:4px solid transparent; border-top:5px solid currentColor; transform:translateY(-35%); pointer-events:none; opacity:.95; }
+#individual-o-performer-history-tab .io-performer-marker-native-toolbar .io-performer-marker-sort-direction { flex-basis:34px !important; min-width:34px !important; width:34px !important; padding:.25rem .5rem !important; }
+#individual-o-performer-history-tab .io-performer-marker-sort-direction .io-sort-direction-icon { width:12px !important; height:16px !important; flex:0 0 12px !important; }
+#individual-o-performer-history-tab .io-performer-marker-sort-direction .io-sort-direction-icon path { fill:currentColor !important; stroke:none !important; }
+
+
+/* 0.9.47 — remove horizontal separator lines around performer marker pagination. */
+#individual-o-performer-history-tab .io-performer-marker-native-toolbar,
+#individual-o-performer-history-tab .io-performer-marker-pagination-top-container,
+#individual-o-performer-history-tab .io-performer-marker-pagination-top,
+#individual-o-performer-history-tab .io-performer-marker-pagination-bottom-container,
+#individual-o-performer-history-tab .io-performer-marker-pagination-bottom {
+  border:0 !important;
+  border-top:0 !important;
+  border-bottom:0 !important;
+  box-shadow:none !important;
+  outline:0 !important;
+  background-image:none !important;
+}
+#individual-o-performer-history-tab .io-performer-marker-native-toolbar::before,
+#individual-o-performer-history-tab .io-performer-marker-native-toolbar::after,
+#individual-o-performer-history-tab .io-performer-marker-pagination-top-container::before,
+#individual-o-performer-history-tab .io-performer-marker-pagination-top-container::after,
+#individual-o-performer-history-tab .io-performer-marker-pagination-top::before,
+#individual-o-performer-history-tab .io-performer-marker-pagination-top::after,
+#individual-o-performer-history-tab .io-performer-marker-pagination-bottom-container::before,
+#individual-o-performer-history-tab .io-performer-marker-pagination-bottom-container::after,
+#individual-o-performer-history-tab .io-performer-marker-pagination-bottom::before,
+#individual-o-performer-history-tab .io-performer-marker-pagination-bottom::after {
+  content:none !important;
+  display:none !important;
+  border:0 !important;
+  box-shadow:none !important;
+}
+
+
+/* 0.9.48 — persistent custom marker count, styled alongside the page-size selector. */
+#individual-o-performer-history-tab .io-performer-marker-page-size {
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+#individual-o-performer-history-tab .io-performer-marker-custom-per-page {
+  display:none;
+  width:76px;
+  min-width:76px;
+  height:34px;
+  padding:4px 7px;
+  text-align:center;
+}
+#individual-o-performer-history-tab .io-performer-marker-custom-per-page::-webkit-inner-spin-button,
+#individual-o-performer-history-tab .io-performer-marker-custom-per-page::-webkit-outer-spin-button {
+  opacity:1;
+}
+
+
+/* 0.9.49 — native-style custom page-size popover with numeric entry and confirm. */
+#individual-o-performer-history-tab .io-performer-marker-page-size {
+  position:relative !important;
+}
+#individual-o-performer-history-tab .io-performer-marker-custom-popover {
+  display:none !important;
+  position:absolute !important;
+  z-index:1000 !important;
+  top:calc(100% + 8px) !important;
+  left:50% !important;
+  transform:translateX(-50%) !important;
+  align-items:stretch !important;
+  gap:4px !important;
+  min-width:220px !important;
+  padding:8px !important;
+  background:var(--bs-body-bg, #252d35) !important;
+  border:1px solid rgba(255,255,255,.16) !important;
+  border-radius:5px !important;
+  box-shadow:0 4px 14px rgba(0,0,0,.45) !important;
+}
+#individual-o-performer-history-tab .io-performer-marker-custom-popover.show {
+  display:flex !important;
+}
+#individual-o-performer-history-tab .io-performer-marker-custom-per-page {
+  display:block !important;
+  width:100% !important;
+  min-width:0 !important;
+  height:34px !important;
+  margin:0 !important;
+}
+#individual-o-performer-history-tab .io-performer-marker-custom-confirm {
+  flex:0 0 36px !important;
+  width:36px !important;
+  min-width:36px !important;
+  height:34px !important;
+  padding:0 !important;
+  line-height:1 !important;
+}
+#individual-o-performer-history-tab .io-performer-marker-custom-popover::before {
+  content:"" !important;
+  position:absolute !important;
+  top:-6px !important;
+  left:50% !important;
+  width:10px !important;
+  height:10px !important;
+  transform:translateX(-50%) rotate(45deg) !important;
+  background:var(--bs-body-bg, #252d35) !important;
+  border-left:1px solid rgba(255,255,255,.16) !important;
+  border-top:1px solid rgba(255,255,255,.16) !important;
+}
+
+
+/* 0.9.54 — native-style page count and icon-only page picker. */
+#individual-o-performer-history-tab .io-performer-marker-pagination .page-count {
+  min-width:92px !important;
+  white-space:nowrap !important;
+}
+#individual-o-performer-history-tab .io-performer-marker-pagination .io-performer-marker-page-select {
+  width:38px !important;
+  min-width:38px !important;
+  max-width:38px !important;
+  padding-left:4px !important;
+  padding-right:4px !important;
+  text-indent:-9999px !important;
+  overflow:hidden !important;
+  appearance:auto !important;
+  -webkit-appearance:menulist !important;
+}
+
+
+/* 0.9.55 — page indicator is informational; remove the page-picker control. */
+#individual-o-performer-history-tab .io-performer-marker-pagination .page-count {
+  cursor:default !important;
+  pointer-events:none !important;
+}
+
+
+/* 0.9.56 — history page-size selector matches the performer Individual O control. */
+.io-native-page-size.io-history-page-size-custom { position:relative !important; }
+.io-history-page-size-control { position:relative !important; display:flex !important; align-items:center !important; }
+.io-history-page-size-control > select { min-width:145px !important; }
+.io-history-custom-size-popover {
+  position:absolute !important; z-index:1000 !important; top:calc(100% + 8px) !important;
+  left:50% !important; transform:translateX(-50%) !important; display:flex !important;
+  align-items:stretch !important; gap:4px !important; min-width:220px !important; padding:8px !important;
+  background:var(--bs-body-bg, #252d35) !important; border:1px solid rgba(255,255,255,.16) !important;
+  border-radius:5px !important; box-shadow:0 4px 14px rgba(0,0,0,.45) !important;
+}
+.io-history-custom-size-popover input { width:100% !important; min-width:0 !important; height:34px !important; margin:0 !important; }
+.io-history-custom-size-popover button { flex:0 0 36px !important; width:36px !important; min-width:36px !important; height:34px !important; padding:0 !important; }
+
+
+/* 0.9.57 — compact history toolbar: controls only, no descriptive captions. */
+.io-history-page-size-control > select { min-width:145px !important; }
+.io-native-toolbar-controls .io-native-card-size-control {
+  display:flex !important;
+  align-items:center !important;
+  gap:8px !important;
+}
+
+
+/* 0.9.58 — center every row of cards in the global Individual O history,
+   including an incomplete final row, without stretching its cards. */
+.io-native-page .io-native-results {
+  justify-content:center !important;
+  justify-items:stretch !important;
+}
+
+
+/* 0.9.59 — center each history row independently.
+   Grid only centered the complete grid tracks; flex-wrap centers incomplete rows too. */
+.io-native-page .io-native-results {
+  display:flex !important;
+  flex-flow:row wrap !important;
+  justify-content:center !important;
+  align-items:stretch !important;
+  gap:12px !important;
+}
+.io-native-page .io-native-results > .io-native-result {
+  flex:0 0 min(100%, var(--io-native-history-card-width, 360px)) !important;
+  width:min(100%, var(--io-native-history-card-width, 360px)) !important;
+  max-width:100% !important;
+}
+@media(max-width:600px) {
+  .io-native-page .io-native-results { gap:8px !important; }
+}
+
+/* Secondary explanation shown under the first-appearance bonus, without a separate score row. */
+.io-stats-score-table .io-stats-score-subtext {
+  display:block;
+  margin-top:3px;
+  color:var(--bs-secondary-color,#adb5bd);
+  font-size:.76rem;
+  font-weight:400;
+  line-height:1.35;
+}
+
+
+/* Expandable breakdown for the first O on scene/image score.
+   Keep the same three visual columns and colors as the other score rows. */
+.io-stats-score-expandable-row > td {
+  padding: 0 !important;
+  color: inherit !important;
+  text-align: left !important;
+}
+.io-stats-score-details {
+  display: block;
+  width: 100%;
+  color: inherit;
+}
+.io-stats-score-details-summary {
+  display: grid !important;
+  grid-template-columns: minmax(190px, 1.15fr) minmax(180px, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 8px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  color: inherit !important;
+  text-align: left !important;
+  font: inherit;
+}
+.io-stats-score-details-summary::-webkit-details-marker {
+  display: none !important;
+}
+.io-stats-score-details-summary::marker {
+  content: '';
+}
+.io-stats-score-details-label {
+  grid-column: 1;
+  grid-row: 1;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+  color: inherit !important;
+  text-align: left !important;
+  font-weight: 650;
+}
+.io-stats-score-details-label::before {
+  content: '▸';
+  display: inline-block;
+  flex: 0 0 10px;
+  width: 10px;
+  color: var(--bs-secondary-color, #adb5bd);
+  font-size: .85em;
+  line-height: 1;
+  text-align: center;
+}
+.io-stats-score-details[open] .io-stats-score-details-label::before {
+  content: '▾';
+}
+.io-stats-score-details-count {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--bs-secondary-color, #adb5bd) !important;
+  text-align: center !important;
+  font-size: .9em;
+  font-weight: 400;
+}
+.io-stats-score-details-total {
+  grid-column: 3;
+  grid-row: 1;
+  color: #e8c15a !important;
+  text-align: right !important;
+  font-weight: 750;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.io-stats-score-details-content {
+  border-top: 1px solid var(--bs-border-color, rgba(255,255,255,.1));
+  padding: 5px 12px 9px 24px;
+}
+.io-stats-score-event-detail {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(130px, auto) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--bs-border-color, rgba(255,255,255,.07));
+}
+.io-stats-score-event-detail:last-child {
+  border-bottom: 0;
+}
+.io-stats-score-event-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+.io-stats-score-event-main strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.io-stats-score-event-main small,
+.io-stats-score-event-formula {
+  color: var(--bs-secondary-color, #adb5bd);
+  font-size: .82em;
+}
+.io-stats-score-event-formula {
+  text-align: center;
+  white-space: nowrap;
+}
+.io-stats-score-event-points {
+  color: #e8c15a !important;
+  font-weight: 750;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 700px) {
+  .io-stats-score-details-summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .io-stats-score-details-label {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .io-stats-score-details-count {
+    grid-column: 1;
+    grid-row: 2;
+    text-align: left !important;
+    padding-left: 18px;
+  }
+  .io-stats-score-details-total {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .io-stats-score-event-detail {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .io-stats-score-event-formula {
+    grid-column: 1;
+    text-align: left;
+  }
+  .io-stats-score-event-points {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}

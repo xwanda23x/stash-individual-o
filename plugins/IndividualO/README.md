@@ -1,3 +1,35 @@
+## Version 0.9.36
+- Reworked the performer-page Individual O marker sorting controls to match Stash’s native sort pattern.
+- Replaced separate newest/oldest and most/fewest O choices with a single Date or O count field selector and an ascending/descending direction button.
+- Removed marker-title sorting.
+- Preserved the saved sort preferences and migrated existing 0.9.35 sorting preferences automatically.
+
+## Version 0.9.35
+
+- Ajustement de la barre de commandes de l’onglet Individual O pour reprendre les dimensions, la typographie et les espacements verticaux natifs de Stash.
+- Réduction de l’écart entre la pagination et le compteur de marqueurs ; conservation de la barre de redimensionnement avec une largeur cohérente avec le contrôle natif.
+
+## Version 0.9.31
+
+- Ajout d’une barre de recherche et de commandes de navigation dans l’onglet « Individual O » des fiches de performeurs.
+- Ajout du tri des marqueurs par date, nombre d’O individuels et titre.
+- Ajout de filtres par période et par nombre d’O individuels associés.
+- Ajout du choix du nombre de marqueurs par page, de la pagination et de la mémorisation du tri et du nombre de résultats par page.
+- Conservation de la grille de marqueurs animés, des compteurs Individual O et du réglage mémorisé de la taille des marqueurs.
+
+## Version 0.9.30
+
+- Ajout d’un compteur à côté de l’onglet « Individual O » dans les fiches de performeurs.
+- Le compteur indique le nombre de marqueurs distincts affichés dans la grille de l’onglet (et non le nombre d’O individuels).
+- Le style du compteur reprend celui des badges natifs des onglets Stash.
+
+## Version 0.9.29
+
+- Ajout d’un onglet « Individual O » directement dans la fiche de chaque performer.
+- Affichage des marqueurs associés aux O individuels du performer, avec vignette, scène, date et icône Individual O indiquant le nombre d’attributions liées à chaque marqueur.
+- Ajout d’une section distincte pour les O individuels enregistrés sans marqueur associé, y compris ceux enregistrés sur des images.
+- Les vignettes et titres permettent d’ouvrir directement la scène ou l’image correspondante ; pour les marqueurs, l’ouverture se fait à la position du marqueur.
+
 ## Version 0.9.27
 
 - Nouvelle palette de couleurs pour l’agenda mensuel : 1 O conserve le vert actuel, puis les niveaux 2 et 3 passent progressivement par des nuances turquoise, jusqu’au bleu au niveau 4.

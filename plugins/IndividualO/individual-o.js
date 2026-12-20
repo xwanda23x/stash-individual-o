@@ -1460,8 +1460,12 @@
         scanGlobalMarkerCounters(!!force);
       } else {
         removeMarkerCounterBadges();
-        document.querySelectorAll('.individual-o-timeline-count, .individual-o-marker-preview-count').forEach(node => node.remove());
+        // Preserve the badges rendered by the performer's own Individual O tab.
+        document.querySelectorAll('.individual-o-timeline-count, .individual-o-marker-preview-count').forEach(node => {
+          if (!node.closest('#individual-o-performer-history-tab')) node.remove();
+        });
         document.querySelectorAll('.individual-o-marker-preview-host').forEach(node => {
+          if (node.closest('#individual-o-performer-history-tab')) return;
           node.classList.remove('individual-o-marker-preview-host');
           delete node.dataset.individualOMarkerSceneId;
         });
@@ -1515,13 +1519,16 @@
       const imageLauncher = document.getElementById('individual-o-image-header-launcher');
       if (imageLauncher) imageLauncher.remove();
       if (performerId) {
+        ensurePerformerIndividualOTab();
         if (performerId === lastPerformerId && document.getElementById('individual-o-performer-counter')) {
           renderPerformerAwards(performerId);
+          renderPerformerIndividualHistoryTab(performerId, false);
           return;
         }
         lastPerformerId = performerId;
         renderPerformerCounter(performerId);
         renderPerformerAwards(performerId);
+        renderPerformerIndividualHistoryTab(performerId, false);
       } else {
         lastPerformerId = null;
         removePerformerCounter();
@@ -1953,6 +1960,566 @@
     }
   }
 
+  function ensurePerformerIndividualOTab() {
+    const tabs = document.querySelector('#performer-page .performer-tabs');
+    const nav = tabs && tabs.querySelector('.nav-tabs');
+    const tabContent = tabs && tabs.querySelector('.tab-content');
+    if (!nav || !tabContent) return false;
+
+    let item = nav.querySelector('[data-individual-o-performer-tab]');
+    let pane = tabContent.querySelector('#individual-o-performer-history-pane');
+    if (!item) {
+      item = document.createElement('li');
+      item.className = 'nav-item';
+      item.setAttribute('data-individual-o-performer-tab', 'true');
+      const link = document.createElement('a');
+      link.className = 'nav-link';
+      link.href = '#individual-o-performer-history-pane';
+      link.appendChild(document.createTextNode('Individual O'));
+      // Reuse a native Stash tab badge when available so the count matches
+      // the appearance of the built-in Scenes / Images counters.
+      const nativeBadge = nav.querySelector('.nav-link .badge');
+      const countBadge = nativeBadge ? nativeBadge.cloneNode(false) : document.createElement('span');
+      if (!nativeBadge) countBadge.className = 'badge bg-secondary ms-1';
+      countBadge.classList.add('io-performer-tab-marker-count');
+      countBadge.textContent = '0';
+      countBadge.setAttribute('aria-label', ioIsFrench ? 'Nombre de marqueurs affichés' : 'Displayed marker count');
+      countBadge.title = ioIsFrench ? 'Marqueurs affichés' : 'Displayed markers';
+      link.appendChild(countBadge);
+      link.setAttribute('role', 'tab');
+      link.setAttribute('aria-controls', 'individual-o-performer-history-pane');
+      link.addEventListener('click', event => {
+        event.preventDefault();
+        activatePerformerIndividualOTab(true);
+      });
+      item.appendChild(link);
+      nav.appendChild(item);
+    }
+    if (!pane) {
+      pane = document.createElement('div');
+      pane.id = 'individual-o-performer-history-pane';
+      pane.className = 'tab-pane';
+      pane.setAttribute('role', 'tabpanel');
+      pane.innerHTML = '<div id="individual-o-performer-history-tab" class="individual-o-performer-history-tab"></div>';
+      tabContent.appendChild(pane);
+    }
+    if (!nav.dataset.individualOPerformerTabBound) {
+      nav.addEventListener('click', event => {
+        const nativeLink = event.target.closest('a.nav-link');
+        if (!nativeLink || nativeLink.closest('[data-individual-o-performer-tab]')) return;
+        window.setTimeout(() => {
+          const href = nativeLink.getAttribute('href') || nativeLink.getAttribute('data-target') || nativeLink.getAttribute('data-bs-target') || '';
+          const controlledId = nativeLink.getAttribute('aria-controls') || '';
+          const targetId = controlledId || (href.startsWith('#') ? decodeURIComponent(href.slice(1)) : '');
+          let targetPane = targetId ? document.getElementById(targetId) : null;
+          const pluginPane = document.getElementById('individual-o-performer-history-pane');
+          const pluginItem = nav.querySelector('[data-individual-o-performer-tab]');
+          if (pluginPane) pluginPane.classList.remove('active', 'show');
+          if (pluginItem) {
+            pluginItem.classList.remove('active');
+            const pluginLink = pluginItem.querySelector('.nav-link');
+            if (pluginLink) { pluginLink.classList.remove('active'); pluginLink.setAttribute('aria-selected', 'false'); }
+          }
+          if (!targetPane || !targetPane.classList.contains('tab-pane')) {
+            const nativeLinks = Array.from(nav.querySelectorAll('.nav-link')).filter(link => !link.closest('[data-individual-o-performer-tab]'));
+            const nativePanes = Array.from(tabContent.querySelectorAll('.tab-pane')).filter(node => node !== pluginPane);
+            targetPane = nativePanes[nativeLinks.indexOf(nativeLink)] || null;
+          }
+          if (!targetPane || !targetPane.classList.contains('tab-pane')) return;
+          tabContent.querySelectorAll('.tab-pane').forEach(node => node.classList.remove('active', 'show'));
+          targetPane.classList.add('active', 'show');
+          nav.querySelectorAll('.nav-item').forEach(node => node.classList.remove('active'));
+          nav.querySelectorAll('.nav-link').forEach(link => { link.classList.remove('active'); link.setAttribute('aria-selected', 'false'); });
+          nativeLink.classList.add('active');
+          nativeLink.setAttribute('aria-selected', 'true');
+          nativeLink.closest('.nav-item')?.classList.add('active');
+        }, 0);
+      });
+      nav.dataset.individualOPerformerTabBound = 'true';
+    }
+    return true;
+  }
+
+  function updatePerformerIndividualOTabMarkerCount(count) {
+    const badge = document.querySelector('#performer-page [data-individual-o-performer-tab] .io-performer-tab-marker-count');
+    if (!badge) return;
+    const safeCount = Math.max(0, Number.isFinite(Number(count)) ? Math.floor(Number(count)) : 0);
+    badge.textContent = String(safeCount);
+    badge.title = (ioIsFrench ? 'Marqueurs affichés : ' : 'Displayed markers: ') + safeCount;
+    badge.setAttribute('aria-label', badge.title);
+  }
+
+  function activatePerformerIndividualOTab(activate) {
+    const tabs = document.querySelector('#performer-page .performer-tabs');
+    const nav = tabs && tabs.querySelector('.nav-tabs');
+    const tabContent = tabs && tabs.querySelector('.tab-content');
+    const item = nav && nav.querySelector('[data-individual-o-performer-tab]');
+    const pane = tabContent && tabContent.querySelector('#individual-o-performer-history-pane');
+    if (!nav || !tabContent || !item || !pane) return;
+    if (activate) {
+      nav.querySelectorAll('.nav-link').forEach(link => { link.classList.remove('active'); link.setAttribute('aria-selected', 'false'); });
+      nav.querySelectorAll('.nav-item').forEach(node => node.classList.remove('active'));
+      tabContent.querySelectorAll('.tab-pane').forEach(node => node.classList.remove('active', 'show'));
+      item.classList.add('active');
+      const link = item.querySelector('.nav-link');
+      if (link) { link.classList.add('active'); link.setAttribute('aria-selected', 'true'); }
+      pane.classList.add('active', 'show');
+    } else {
+      pane.classList.remove('active', 'show');
+      item.classList.remove('active');
+      const link = item.querySelector('.nav-link');
+      if (link) { link.classList.remove('active'); link.setAttribute('aria-selected', 'false'); }
+    }
+  }
+
+  let performerTabHistoryRequest = null;
+  const PERFORMER_TAB_MARKER_WIDTH_KEY = 'individual-o-performer-tab-marker-width';
+
+  function getPerformerTabMarkerWidth() {
+    try {
+      const saved = parseInt(localStorage.getItem(PERFORMER_TAB_MARKER_WIDTH_KEY) || '240', 10);
+      return Math.max(100, Math.min(600, Number.isFinite(saved) ? saved : 240));
+    } catch (_) { return 240; }
+  }
+
+  function bindPerformerTabMarkerResize(panel) {
+    if (!panel) return;
+    const slider = panel.querySelector('#io-performer-tab-marker-width');
+    const grid = panel.querySelector('.individual-o-performer-marker-grid');
+    const value = panel.querySelector('.io-performer-tab-marker-width-value');
+    if (!slider || !grid || slider.dataset.bound === 'true') return;
+    slider.dataset.bound = 'true';
+    slider.addEventListener('input', () => {
+      const width = Math.max(100, Math.min(600, parseInt(slider.value, 10) || 240));
+      grid.style.setProperty('--io-performer-marker-width', width + 'px');
+      if (value) value.textContent = width + ' px';
+      try { localStorage.setItem(PERFORMER_TAB_MARKER_WIDTH_KEY, String(width)); } catch (_) {}
+    });
+  }
+
+  function activatePerformerMarkerPreviews(panel) {
+    if (!panel) return;
+    const videos = Array.from(panel.querySelectorAll('.individual-o-performer-marker-video[data-preview-src]'));
+    if (!videos.length) return;
+    const activate = video => {
+      if (!video.dataset.previewLoaded) {
+        video.dataset.previewLoaded = '1';
+        video.src = video.dataset.previewSrc;
+        video.load();
+      }
+      const play = () => {
+        if (video.dataset.previewFailed) return;
+        const promise = video.play();
+        if (promise && typeof promise.catch === 'function') promise.catch(() => {});
+      };
+      if (video.readyState >= 2) play();
+      else video.addEventListener('loadeddata', play, { once: true });
+    };
+    if (!('IntersectionObserver' in window)) {
+      videos.forEach(activate);
+      return;
+    }
+    const observer = new IntersectionObserver(items => {
+      items.forEach(item => {
+        const video = item.target;
+        if (item.isIntersecting) activate(video);
+        else if (video.dataset.previewLoaded && !video.paused) video.pause();
+      });
+    }, { root: null, rootMargin: '250px 0px', threshold: 0.01 });
+    videos.forEach(video => {
+      observer.observe(video);
+      video.addEventListener('error', () => {
+        if (video.dataset.previewFailed) return;
+        video.dataset.previewFailed = '1';
+        video.removeAttribute('src');
+        video.load();
+      }, { once: true });
+    });
+    // Keep the observer alive while this tab is mounted; disconnect on route change.
+    panel._individualOMarkerPreviewObserver?.disconnect();
+    panel._individualOMarkerPreviewObserver = observer;
+  }
+
+  const PERFORMER_MARKER_BROWSER_KEY = 'individual-o-performer-marker-browser';
+
+  function getPerformerMarkerBrowserPrefs() {
+    const defaults = { perPage: 40, sortField: 'date', sortDirection: 'desc' };
+    try {
+      const saved = JSON.parse(localStorage.getItem(PERFORMER_MARKER_BROWSER_KEY) || '{}');
+      // Migrate preferences saved by earlier versions of the marker browser.
+      let sortField = saved.sortField;
+      let sortDirection = saved.sortDirection;
+      if (!sortField && typeof saved.sort === 'string') {
+        sortField = saved.sort.startsWith('count_') ? 'count' : 'date';
+        sortDirection = saved.sort.endsWith('_asc') ? 'asc' : 'desc';
+      }
+      const savedPerPage = saved.perPage === 'custom' ? 'custom'
+        : ([20, 40, 60, 80, 100, 120, 250, 500, 1000].includes(Number(saved.perPage)) ? Number(saved.perPage) : defaults.perPage);
+      const customPerPage = Math.max(1, Math.min(10000, Math.floor(Number(saved.customPerPage) || 40)));
+      return {
+        perPage: savedPerPage,
+        customPerPage,
+        sortField: ['date', 'count'].includes(sortField) ? sortField : defaults.sortField,
+        sortDirection: ['asc', 'desc'].includes(sortDirection) ? sortDirection : defaults.sortDirection
+      };
+    } catch (_) { return defaults; }
+  }
+
+  function bindPerformerMarkerBrowser(panel, items, showCounters) {
+    if (!panel) return;
+    const search = panel.querySelector('#io-performer-marker-search');
+    const sort = panel.querySelector('#io-performer-marker-sort');
+    const sortDirectionButton = panel.querySelector('#io-performer-marker-sort-direction');
+    const perPage = panel.querySelector('#io-performer-marker-per-page');
+    const customPerPageInput = panel.querySelector('#io-performer-marker-custom-per-page');
+    const customPerPagePopover = panel.querySelector('#io-performer-marker-custom-popover');
+    const customPerPageConfirm = panel.querySelector('#io-performer-marker-custom-confirm');
+    const from = panel.querySelector('#io-performer-marker-from');
+    const to = panel.querySelector('#io-performer-marker-to');
+    const minCount = panel.querySelector('#io-performer-marker-min-count');
+    const maxCount = panel.querySelector('#io-performer-marker-max-count');
+    const filterToggle = panel.querySelector('#io-performer-marker-filter-toggle');
+    const filterPanel = panel.querySelector('#io-performer-marker-filter-panel');
+    const reset = panel.querySelector('#io-performer-marker-filter-reset');
+    const grid = panel.querySelector('.individual-o-performer-marker-grid');
+    const summary = panel.querySelector('.io-performer-marker-summary');
+    const paginations = Array.from(panel.querySelectorAll('.io-performer-marker-pagination'));
+    if (!search || !sort || !sortDirectionButton || !perPage || !grid || search.dataset.bound === 'true') return;
+
+    const prefs = getPerformerMarkerBrowserPrefs();
+    sort.value = prefs.sortField;
+    let sortDirection = prefs.sortDirection;
+    const customOption = perPage.querySelector('option[value="custom"]');
+    if (customOption) {
+      customOption.textContent = String(prefs.customPerPage || 40);
+      // This option is only the display value for the selected custom count.
+      // Keep it selectable programmatically, but omit it from the dropdown list.
+    }
+    perPage.value = String(prefs.perPage);
+    // Always start with the custom-entry popover closed; it opens only after choosing Custom…
+    if (customPerPagePopover) customPerPagePopover.classList.remove('show');
+    if (customPerPageInput) customPerPageInput.value = String(prefs.customPerPage || 40);
+    const updateSortDirectionButton = () => {
+      const descending = sortDirection === 'desc';
+      // Use an inline SVG instead of relying on a Font Awesome glyph that may
+      // not be present in every Stash theme/build. This keeps the direction
+      // indicator visible and consistent in the native-style toolbar.
+      sortDirectionButton.innerHTML = descending
+        ? '<svg class="io-sort-direction-icon" viewBox="0 0 384 512" width="12" height="16" aria-hidden="true" focusable="false"><path d="M192 384c-8.2 0-16.4-3.1-22.6-9.4l-160-160c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0L192 306.7l137.4-137.4c12.5-12.5 32.8-12.5 45.3 0s12.5 32.8 0 45.3l-160 160c-6.3 6.3-14.5 9.4-22.7 9.4z" /></svg>'
+        : '<svg class="io-sort-direction-icon" viewBox="0 0 384 512" width="12" height="16" aria-hidden="true" focusable="false"><path d="M192 128c8.2 0 16.4 3.1 22.6 9.4l160 160c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L192 205.3 54.6 342.7c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3l160-160c6.3-6.3 14.5-9.4 22.7-9.4z" /></svg>';
+      sortDirectionButton.title = ioIsFrench
+        ? (descending ? 'Ordre décroissant' : 'Ordre croissant')
+        : (descending ? 'Descending order' : 'Ascending order');
+      sortDirectionButton.setAttribute('aria-label', sortDirectionButton.title);
+      sortDirectionButton.setAttribute('aria-pressed', descending ? 'true' : 'false');
+    };
+    const saveSortPrefs = () => {
+      try {
+        localStorage.setItem(PERFORMER_MARKER_BROWSER_KEY, JSON.stringify({
+          sortField: sort.value,
+          sortDirection,
+          perPage: perPage.value === 'custom' ? 'custom' : Number(perPage.value),
+          customPerPage: customPerPageInput ? Math.max(1, Math.min(10000, Math.floor(Number(customPerPageInput.value) || 40))) : (prefs.customPerPage || 40)
+        }));
+      } catch (_) {}
+    };
+    updateSortDirectionButton();
+    let page = 1;
+    let filteredItems = items.slice();
+    const makeCard = item => {
+      const entry = item.entry;
+      const markerTime = entry.marker_seconds == null ? entry.timestamp : entry.marker_seconds;
+      const sceneUrl = '/scenes/' + encodeURIComponent(entry.scene_id) + (markerTime == null ? '' : '?t=' + encodeURIComponent(Math.floor(Number(markerTime))));
+      const screenshot = entry.marker_screenshot || ('/scene/' + encodeURIComponent(entry.scene_id) + '/scene_marker/' + encodeURIComponent(entry.marker_id) + '/screenshot');
+      const stream = entry.marker_stream || ('/scene/' + encodeURIComponent(entry.scene_id) + '/scene_marker/' + encodeURIComponent(entry.marker_id) + '/stream');
+      const portraitClass = entry.scene_file_height > entry.scene_file_width ? ' portrait' : '';
+      return '<a class="individual-o-performer-marker-item" href="' + sceneUrl + '" title="' + escapeHTML((entry.marker_title || '') + ' — ' + (entry.scene_title || '')) + '">' +
+        '<div class="individual-o-performer-marker-preview' + portraitClass + '">' +
+          '<img class="individual-o-performer-marker-image" src="' + escapeHTML(screenshot) + '" alt="" loading="lazy">' +
+          '<video class="individual-o-performer-marker-video" data-preview-src="' + escapeHTML(stream) + '" poster="' + escapeHTML(screenshot) + '" muted playsinline loop preload="none"></video>' +
+          (showCounters ? '<span class="individual-o-marker-preview-count" title="' + item.count + ' ' + (ioIsFrench ? 'O individuel(s)' : 'Individual O') + '">' + individualOIconHTML() + '<strong>' + item.count + '</strong></span>' : '') +
+        '</div></a>';
+    };
+
+    const render = () => {
+      const query = search.value.trim().toLocaleLowerCase();
+      const fromDate = from && from.value ? new Date(from.value + 'T00:00:00') : null;
+      const toDate = to && to.value ? new Date(to.value + 'T23:59:59') : null;
+      const min = minCount && minCount.value !== '' ? Math.max(0, Number(minCount.value)) : null;
+      const max = maxCount && maxCount.value !== '' ? Math.max(0, Number(maxCount.value)) : null;
+      filteredItems = items.filter(item => {
+        const entry = item.entry;
+        const searchable = [entry.marker_title, entry.scene_title, entry.scene_id, entry.marker_id].join(' ').toLocaleLowerCase();
+        if (query && !searchable.includes(query)) return false;
+        const date = new Date(entry.date);
+        if (fromDate && (!Number.isFinite(date.getTime()) || date < fromDate)) return false;
+        if (toDate && (!Number.isFinite(date.getTime()) || date > toDate)) return false;
+        if (min !== null && item.count < min) return false;
+        if (max !== null && item.count > max) return false;
+        return true;
+      });
+      const sortField = sort.value;
+      const direction = sortDirection === 'asc' ? 1 : -1;
+      filteredItems.sort((a, b) => {
+        const primary = sortField === 'count'
+          ? (Number(a.count) - Number(b.count))
+          : (new Date(a.entry.date).getTime() - new Date(b.entry.date).getTime());
+        if (primary) return primary * direction;
+        // Keep ties stable and useful: newest marker first when counts are equal.
+        return new Date(b.entry.date).getTime() - new Date(a.entry.date).getTime();
+      });
+      const pageSize = perPage.value === 'custom'
+        ? Math.max(1, Math.min(10000, Math.floor(Number(customPerPageInput && customPerPageInput.value) || 40)))
+        : (Number(perPage.value) || 40);
+      const pageCount = Math.max(1, Math.ceil(filteredItems.length / pageSize));
+      page = Math.min(page, pageCount);
+      const visible = filteredItems.slice((page - 1) * pageSize, page * pageSize);
+      grid.innerHTML = visible.length ? visible.map(makeCard).join('') : '<div class="individual-o-scene-sidebar-empty io-performer-marker-no-results">' + (ioIsFrench ? 'Aucun marqueur ne correspond à ces filtres.' : 'No markers match these filters.') + '</div>';
+      const currentWidth = getPerformerTabMarkerWidth();
+      grid.style.setProperty('--io-performer-marker-width', currentWidth + 'px');
+      const rangeStart = filteredItems.length ? (page - 1) * pageSize + 1 : 0;
+      const rangeEnd = Math.min(page * pageSize, filteredItems.length);
+      if (summary) {
+        summary.textContent = filteredItems.length
+          ? rangeStart + '-' + rangeEnd + ' of ' + filteredItems.length + ' marker(s)'
+          : (ioIsFrench ? 'Aucun marqueur' : '0 markers');
+      }
+      if (paginations.length) {
+        paginations.forEach(pagination => {
+          pagination.style.display = pageCount <= 1 ? 'none' : '';
+          const button = (label, target, disabled, title, active) =>
+            '<button type="button" class="btn btn-secondary' + (active ? ' active' : '') + '" data-page="' + target + '"' +
+            (disabled ? ' disabled' : '') + ' title="' + title + '">' + label + '</button>';
+          let controls = '';
+          if (pageCount <= 3) {
+            controls = Array.from({ length: pageCount }, (_, index) => {
+              const p = index + 1;
+              return button(String(p), p, false, 'Page ' + p, p === page);
+            }).join('');
+          } else {
+            controls = '<span class="btn btn-secondary page-count" aria-label="' +
+              (ioIsFrench ? 'Page ' + page + ' sur ' + pageCount : 'Page ' + page + ' of ' + pageCount) + '">' +
+              (ioIsFrench ? page + ' sur ' + pageCount : page + ' of ' + pageCount) + '</span>';
+          }
+          pagination.innerHTML = '<div class="btn-group pagination">' +
+            button('«', 1, page <= 1, ioIsFrench ? 'Première page' : 'First page') +
+            button('&lt;', page - 1, page <= 1, ioIsFrench ? 'Page précédente' : 'Previous page') +
+            controls +
+            button('&gt;', page + 1, page >= pageCount, ioIsFrench ? 'Page suivante' : 'Next page') +
+            button('»', pageCount, page >= pageCount, ioIsFrench ? 'Dernière page' : 'Last page') +
+            '</div>';
+          pagination.querySelectorAll('button[data-page]').forEach(buttonNode => buttonNode.addEventListener('click', () => {
+            page = Math.max(1, Math.min(pageCount, Number(buttonNode.dataset.page) || 1)); render();
+          }));
+        });
+      }
+      activatePerformerMarkerPreviews(panel);
+    };
+
+    // Chromium-based native selects may ignore option.hidden. Temporarily detach
+    // the custom display option while the menu is focused so it cannot appear
+    // among the predefined choices; restore it when the menu closes.
+    let detachedCustomOption = null;
+    let selectValueBeforeOpen = null;
+    let selectChangedWhileOpen = false;
+    if (perPage) {
+      perPage.addEventListener('focus', () => {
+        const option = perPage.querySelector('option[value="custom"]');
+        if (!option) return;
+        selectValueBeforeOpen = perPage.value;
+        selectChangedWhileOpen = false;
+        if (perPage.value === 'custom') perPage.value = '20';
+        detachedCustomOption = option;
+        option.remove();
+      });
+      perPage.addEventListener('change', () => {
+        if (detachedCustomOption) selectChangedWhileOpen = true;
+      });
+      perPage.addEventListener('blur', () => {
+        if (!detachedCustomOption) return;
+        const chosenValue = perPage.value;
+        const customEditOption = perPage.querySelector('option[value="custom-edit"]');
+        if (customEditOption) perPage.insertBefore(detachedCustomOption, customEditOption);
+        else perPage.appendChild(detachedCustomOption);
+        if (!selectChangedWhileOpen && selectValueBeforeOpen === 'custom') {
+          perPage.value = 'custom';
+        } else {
+          perPage.value = chosenValue;
+        }
+        detachedCustomOption = null;
+        selectValueBeforeOpen = null;
+      });
+    }
+
+    search.dataset.bound = 'true';
+    [search, sort, perPage, from, to, minCount, maxCount, customPerPageInput].filter(Boolean).forEach(control => {
+      control.addEventListener(control === search || control === customPerPageInput ? 'input' : 'change', () => {
+        page = 1;
+        if (control === perPage && customPerPagePopover) {
+          if (perPage.value === 'custom-edit') {
+            perPage.value = 'custom';
+            customPerPagePopover.classList.add('show');
+            if (customPerPageInput) {
+              customPerPageInput.value = String(prefs.customPerPage || 40);
+              customPerPageInput.focus();
+              customPerPageInput.select();
+            }
+          } else {
+            customPerPagePopover.classList.remove('show');
+            if (control === perPage) saveSortPrefs();
+          }
+        }
+        if (control === sort || control === customPerPageInput) saveSortPrefs();
+        render();
+      });
+    });
+    if (customPerPageConfirm) customPerPageConfirm.addEventListener('click', () => {
+      if (customPerPageInput) {
+        const value = Math.max(1, Math.min(10000, Math.floor(Number(customPerPageInput.value) || 40)));
+        customPerPageInput.value = String(value);
+        const customOption = perPage.querySelector('option[value="custom"]');
+        if (customOption) {
+          customOption.textContent = String(value);
+        }
+        perPage.value = 'custom';
+        if (customPerPagePopover) customPerPagePopover.classList.remove('show');
+        page = 1;
+        saveSortPrefs();
+        render();
+      }
+    });
+    if (customPerPageInput) customPerPageInput.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && customPerPageConfirm) customPerPageConfirm.click();
+      if (event.key === 'Escape' && customPerPagePopover) customPerPagePopover.classList.remove('show');
+    });
+    if (customPerPagePopover) document.addEventListener('click', event => {
+      if (!customPerPagePopover.contains(event.target) && event.target !== perPage) {
+        customPerPagePopover.classList.remove('show');
+      }
+    });
+    sortDirectionButton.addEventListener('click', () => {
+      sortDirection = sortDirection === 'desc' ? 'asc' : 'desc';
+      page = 1;
+      updateSortDirectionButton();
+      saveSortPrefs();
+      render();
+    });
+    if (filterToggle && filterPanel) filterToggle.addEventListener('click', () => {
+      const open = filterPanel.classList.toggle('show');
+      filterToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    if (reset) reset.addEventListener('click', () => {
+      [search, from, to, minCount, maxCount].forEach(control => { if (control) control.value = ''; });
+      sort.value = 'date'; sortDirection = 'desc'; updateSortDirectionButton(); saveSortPrefs(); page = 1; render();
+    });
+    render();
+  }
+
+  function renderPerformerIndividualHistoryTab(performerId, force) {
+    const panel = document.getElementById('individual-o-performer-history-tab');
+    if (!panel) return;
+    if (panel.dataset.performerId === String(performerId) && !force && panel.dataset.loaded === 'true') return;
+    if (performerTabHistoryRequest && performerTabHistoryRequest.performerId === String(performerId)) return performerTabHistoryRequest.promise;
+
+    const promise = (async () => {
+      panel.dataset.performerId = String(performerId);
+      panel.dataset.loaded = 'false';
+      panel.innerHTML = '<div class="individual-o-performer-history-loading">' + (ioIsFrench ? 'Chargement des O individuels…' : 'Loading Individual O entries…') + '</div>';
+      try {
+        const entries = await getCachedPerformerHistory(performerId);
+        if (currentPerformerId() !== String(performerId)) return;
+        const latestPanel = document.getElementById('individual-o-performer-history-tab');
+        if (!latestPanel || latestPanel.dataset.performerId !== String(performerId)) return;
+
+        const markerGroups = new Map();
+        entries.forEach(entry => {
+          // The performer tab now displays only dynamic scene markers.
+          // Unmarked Individual O entries and image entries are intentionally excluded.
+          if (entry.entity_type === 'scene' && entry.marker_id) {
+            const key = String(entry.scene_id) + ':' + String(entry.marker_id);
+            if (!markerGroups.has(key)) markerGroups.set(key, []);
+            markerGroups.get(key).push(entry);
+          }
+        });
+
+        // The tab badge counts the distinct dynamic markers actually displayed.
+        updatePerformerIndividualOTabMarkerCount(markerGroups.size);
+
+        // Match the native Markers page: count Individual O events attached to each marker.
+        const globalMarkerCounts = new Map();
+        const markerSceneIds = Array.from(new Set(Array.from(markerGroups.values()).map(group => String(group[0].scene_id))));
+        await Promise.all(markerSceneIds.map(async sceneId => {
+          try {
+            const { counts } = await getCachedSceneMarkerCounts(sceneId, false);
+            counts.forEach((count, markerId) => globalMarkerCounts.set(sceneId + ':' + String(markerId), count));
+          } catch (countError) {
+            console.warn('[Individual O] Impossible de charger le compteur global des marqueurs pour la fiche performer.', countError);
+          }
+        }));
+        const showMarkerCounters = await areHistoryMarkerCountersVisible();
+
+        const markerItems = Array.from(markerGroups.entries()).map(([markerKey, group]) => {
+          group.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+          return { key: markerKey, entry: group[0], count: globalMarkerCounts.get(markerKey) || group.length };
+        });
+
+        const markerHeading = ioIsFrench ? 'Marqueurs associés' : 'Associated markers';
+        const emptyText = ioIsFrench ? 'Aucun marqueur dynamique associé à ce performeur.' : 'No dynamic markers associated with this performer.';
+        const performerMarkerWidth = getPerformerTabMarkerWidth();
+        latestPanel.innerHTML =
+          (markerGroups.size ? '<section class="individual-o-performer-history-section">' +
+            '<div class="btn-toolbar filtered-list-toolbar io-performer-marker-native-toolbar">' +
+              '<div class="io-performer-marker-pagination-top-container">' +
+                '<nav class="io-performer-marker-pagination io-performer-marker-pagination-top" aria-label="' + (ioIsFrench ? 'Pagination supérieure des marqueurs' : 'Top marker pagination') + '"></nav>' +
+                '<span class="filter-container text-muted paginationIndex center-text io-performer-marker-summary"></span>' +
+              '</div>' +
+              '<div class="io-performer-marker-toolbar-controls">' +
+                '<input id="io-performer-marker-search" type="search" value="" aria-hidden="true" tabindex="-1" style="display:none">' +
+                '<div class="btn-group io-performer-marker-sort-group">' +
+                  '<span class="io-performer-marker-sort-field">' +
+                    '<select id="io-performer-marker-sort" class="form-control btn-secondary" aria-label="' + (ioIsFrench ? 'Trier les marqueurs' : 'Sort markers') + '">' +
+                      '<option value="date">' + (ioIsFrench ? 'Date' : 'Date') + '</option>' +
+                      '<option value="count">' + (ioIsFrench ? 'Nombre d’O' : 'O count') + '</option>' +
+                    '</select>' +
+                  '</span>' +
+                  '<button type="button" id="io-performer-marker-sort-direction" class="btn btn-secondary io-performer-marker-sort-direction" aria-label="' + (ioIsFrench ? 'Ordre décroissant' : 'Descending order') + '" title="' + (ioIsFrench ? 'Ordre décroissant' : 'Descending order') + '"></button>' +
+                '</div>' +
+                '<div class="page-size-selector io-performer-marker-page-size">' +
+                  '<select id="io-performer-marker-per-page" class="form-control btn-secondary" aria-label="' + (ioIsFrench ? 'Résultats par page' : 'Results per page') + '">' +
+                    '<option value="20">20</option><option value="40">40</option><option value="60">60</option><option value="120">120</option><option value="250">250</option><option value="500">500</option><option value="1000">1000</option><option value="custom">' + (ioIsFrench ? '40' : '40') + '</option><option value="custom-edit">' + (ioIsFrench ? 'Personnalisé…' : 'Custom…') + '</option>' +
+                  '</select>' +
+                  '<div id="io-performer-marker-custom-popover" class="io-performer-marker-custom-popover" role="dialog" aria-label="' + (ioIsFrench ? 'Nombre personnalisé de marqueurs' : 'Custom marker count') + '">' +
+                    '<input id="io-performer-marker-custom-per-page" class="form-control btn-secondary io-performer-marker-custom-per-page" type="number" min="1" max="10000" step="1" aria-label="' + (ioIsFrench ? 'Nombre personnalisé de marqueurs par page' : 'Custom markers per page') + '">' +
+                    '<button id="io-performer-marker-custom-confirm" type="button" class="btn btn-primary io-performer-marker-custom-confirm" aria-label="' + (ioIsFrench ? 'Valider' : 'Apply') + '">✓</button>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="io-native-card-size-control zoom-slider-container">' +
+                  '<input id="io-performer-tab-marker-width" type="range" min="100" max="600" step="10" value="' + performerMarkerWidth + '" aria-label="' + (ioIsFrench ? 'Redimensionner les marqueurs' : 'Resize markers') + '"></div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="individual-o-performer-marker-grid" style="--io-performer-marker-width:' + performerMarkerWidth + 'px"></div>' +
+            '<div class="io-performer-marker-pagination-bottom-container">' +
+              '<nav class="io-performer-marker-pagination io-performer-marker-pagination-bottom" aria-label="' + (ioIsFrench ? 'Pagination inférieure des marqueurs' : 'Bottom marker pagination') + '"></nav>' +
+            '</div>' +
+          '</section>' : '') +
+          (!markerGroups.size ? '<div class="individual-o-scene-sidebar-empty">' + emptyText + '</div>' : '');
+        bindPerformerTabMarkerResize(latestPanel);
+        bindPerformerMarkerBrowser(latestPanel, markerItems, showMarkerCounters);
+        latestPanel.dataset.loaded = 'true';
+      } catch (error) {
+        const latestPanel = document.getElementById('individual-o-performer-history-tab');
+        if (latestPanel && latestPanel.dataset.performerId === String(performerId)) {
+          latestPanel.innerHTML = '<div class="individual-o-scene-sidebar-empty">' + (ioIsFrench ? 'Impossible de charger les O individuels : ' : 'Unable to load Individual O entries: ') + escapeHTML(error.message) + '</div>';
+        }
+        console.error('[Individual O] Erreur onglet historique performer', error);
+      }
+    })();
+    performerTabHistoryRequest = { performerId: String(performerId), promise };
+    return promise.finally(() => {
+      if (performerTabHistoryRequest && performerTabHistoryRequest.promise === promise) performerTabHistoryRequest = null;
+    });
+  }
+
   let performerCounterRenderToken = 0;
 
   function removePerformerCounter() {
@@ -1964,7 +2531,7 @@
   async function loadPerformerHistory(performerId) {
     const sceneData = await gql(`query IndividualOPerformerScenes($performerId: ID!) {
       findScenes(scene_filter: { performers: { value: [$performerId], modifier: INCLUDES } }, filter: { per_page: -1 }) {
-        scenes { id title date custom_fields scene_markers { id title seconds primary_tag { id name } tags { id name } } }
+        scenes { id title date custom_fields files { width height } scene_markers { id title seconds end_seconds screenshot stream primary_tag { id name } tags { id name } } }
       }
     }`, { performerId });
     let imageData = null;
@@ -1999,6 +2566,11 @@
             marker_id: marker ? String(marker.id) : (entry.marker_id ? String(entry.marker_id) : null),
             marker_title: marker ? (marker.title || entry.marker_title || 'Marqueur') : (entry.marker_title || ''),
             marker_seconds: marker ? Number(marker.seconds) : (entry.marker_seconds != null ? Number(entry.marker_seconds) : entry.timestamp),
+            marker_end_seconds: marker && marker.end_seconds != null ? Number(marker.end_seconds) : null,
+            marker_screenshot: marker && marker.screenshot ? marker.screenshot : null,
+            marker_stream: marker && marker.stream ? marker.stream : null,
+            scene_file_width: scene.files && scene.files[0] ? Number(scene.files[0].width || 0) : 0,
+            scene_file_height: scene.files && scene.files[0] ? Number(scene.files[0].height || 0) : 0,
             timestamp: entry.timestamp,
             snapshot_data: entry.snapshot_data || null
           });
@@ -3242,7 +3814,19 @@
 
   function renderHistory(history, names, editingId, sceneId) {
     if (!history.length) return '<p class="individual-o-empty">Aucun O individuel enregistré pour cette scène.</p>';
-    return history.map(entry => {
+    // L'historique de la fenêtre de création est trié sur la date réelle
+    // de l'O individuel, et non sur l'ordre d'insertion dans le custom field.
+    const sortedHistory = history.slice().sort((a, b) => {
+      const dateA = new Date(a.date).getTime();
+      const dateB = new Date(b.date).getTime();
+      const validA = Number.isFinite(dateA);
+      const validB = Number.isFinite(dateB);
+      if (validA && validB) return dateB - dateA;
+      if (validA) return -1;
+      if (validB) return 1;
+      return 0;
+    });
+    return sortedHistory.map(entry => {
       const assigned = (entry.performer_ids || []).map(id => names[String(id)] || ('Performeur #' + id));
       const id = escapeHTML(entry.id);
       const dateArea = String(entry.id) === String(editingId)
@@ -3666,6 +4250,70 @@
         const date = new Date(entry.date);
         return Number.isFinite(date.getTime()) ? { ...entry, _date: date } : null;
       }).filter(Boolean);
+      // Nombre d'O déjà enregistrés par performeur sur chaque scène/image,
+      // calculé chronologiquement et mémorisé à la date de chaque événement.
+      // Les O des autres performeurs ne sont jamais inclus dans ce compteur.
+      const entityPerformerCountAtEntry = new WeakMap();
+      const entityPerformerRunningCounts = new Map();
+      // Nombre d'O déjà associés à chaque marqueur par performeur, à la date de chaque O.
+      // Les images et les O des autres performeurs sont exclus.
+      const markerPerformerCountAtEntry = new WeakMap();
+      const markerPerformerRunningCounts = new Map();
+      const chronologicalHistoryEntries = validEntries.slice().sort((a, b) =>
+        a._date - b._date || String(a.id).localeCompare(String(b.id), 'en')
+      );
+      // Nombre total d'O déjà enregistrés par performeur à la date de chaque événement,
+      // toutes scènes et images confondues. Les O des autres performeurs sont exclus.
+      const performerTotalOCountAtEntry = new WeakMap();
+      const performerTotalORunningCounts = new Map();
+      chronologicalHistoryEntries.forEach(entry => {
+        const countsForEntry = new Map();
+        const performerIds = Array.isArray(entry.performer_ids)
+          ? [...new Set(entry.performer_ids.map(String))]
+          : [];
+        performerIds.forEach(performerId => {
+          const count = (performerTotalORunningCounts.get(performerId) || 0) + 1;
+          performerTotalORunningCounts.set(performerId, count);
+          countsForEntry.set(performerId, count);
+        });
+        performerTotalOCountAtEntry.set(entry, countsForEntry);
+      });
+      chronologicalHistoryEntries.forEach(entry => {
+        let entityType = null;
+        let entityId = null;
+        if ((!entry.entity_type || entry.entity_type === 'scene') && entry.scene_id != null) {
+          entityType = 'scene';
+          entityId = String(entry.scene_id);
+        } else if (entry.entity_type === 'image' && entry.image_id != null) {
+          entityType = 'image';
+          entityId = String(entry.image_id);
+        }
+        if (!entityType) return;
+
+        const countsForEntry = new Map();
+        const performerIds = Array.isArray(entry.performer_ids)
+          ? [...new Set(entry.performer_ids.map(String))]
+          : [];
+        performerIds.forEach(performerId => {
+          const key = `${entityType}:${entityId}:performer:${performerId}`;
+          const count = (entityPerformerRunningCounts.get(key) || 0) + 1;
+          entityPerformerRunningCounts.set(key, count);
+          countsForEntry.set(performerId, count);
+        });
+        entityPerformerCountAtEntry.set(entry, countsForEntry);
+
+        // Le critère marqueur ne concerne que les scènes et les O réellement liés à un marqueur.
+        if (entityType === 'scene' && entry.marker_id != null && entry.marker_id !== '') {
+          const markerCountsForEntry = new Map();
+          performerIds.forEach(performerId => {
+            const markerKey = `scene:${entityId}:marker:${String(entry.marker_id)}:performer:${performerId}`;
+            const count = (markerPerformerRunningCounts.get(markerKey) || 0) + 1;
+            markerPerformerRunningCounts.set(markerKey, count);
+            markerCountsForEntry.set(performerId, count);
+          });
+          markerPerformerCountAtEntry.set(entry, markerCountsForEntry);
+        }
+      });
       const modalEntries = entriesModalFilter === 'scene'
         ? validEntries.filter(entry => !entry.entity_type || entry.entity_type === 'scene')
         : entriesModalFilter === 'image'
@@ -3684,64 +4332,38 @@
       const monthEntries = validEntries.filter(entry => entry._date.getFullYear() === monthYear && entry._date.getMonth()+1 === monthNumber);
 
       // Barème Individual O commun à Monthly, Yearly et All Time (sans watch time).
-      // Les O sur la période dominent : 20 points par O.
-      // Chaque première apparition sur une scène rapporte 10 / √(1 + O historiques / 10).
-      // Le total historique ne rapporte aucun point : il sert uniquement à réduire
-      // progressivement le bonus de première apparition.
-      // Note Stash : 0,1 point par point sur 100 ; scènes/images distinctes : 0,1 ;
-      // favori : 0,1. Les calculs gardent leur précision ; seul l'affichage est arrondi.
+      // Les O sur la période dominent : 50 points par O.
+      // Premier O sur scène/image : bonus moyen plafonné à 15 points, avec 15 / √n
+      // calculé à la date de chaque O et séparément pour chaque performeur.
+      // Note Stash : 0,1 point par point sur 100 ; scènes/images distinctes : 0,5 point.
+      // Le statut favori n'intervient pas dans le calcul du score. Les calculs gardent leur précision ;
+      // seul l'affichage est arrondi.
       const scoreParts = (stats) => {
         const hasPerformerRating = stats.performerRating100 != null && Number.isFinite(stats.performerRating100);
-        // Une absence de note ne doit apporter aucun point : aucune note
-        // n'est assimilée à une note moyenne.
         const performerRatingValue = hasPerformerRating ? Math.max(0, Math.min(100, stats.performerRating100)) : null;
-        const favoritePoints = stats.isFavorite ? 0.1 : 0;
-
-        const scenePointsPerUnit = 0.1;
+        const scenePointsPerUnit = 0.5;
         const sceneScore = (stats.sceneCount + stats.imageCount) * scenePointsPerUnit;
         const performerRatingWeight = 0.1;
         const performerRatingPoints = hasPerformerRating ? performerRatingValue * performerRatingWeight : 0;
-        const totalOPointsPerUnit = 0;
-        const totalOScore = 0;
-        // Le compteur historique (toutes périodes, scènes et images) reste utilisé
-        // dans cette formule de dégressivité, mais ne donne plus de points directement.
-        const firstSceneOPointsPerUnit = 10 / Math.sqrt(1 + Math.max(0, stats.totalOCount) / 10);
-        const firstSceneOScore = stats.firstSceneOCount * firstSceneOPointsPerUnit;
-        const oWeight = 20;
+
+        const oWeight = 50;
         const oScore = stats.oCount * oWeight;
-        const total = oScore + performerRatingPoints + sceneScore + firstSceneOScore + favoritePoints;
-        return { hasPerformerRating, performerRatingValue, performerRatingWeight, performerRatingPoints,
-          favoritePoints, oWeight, oScore, totalOPointsPerUnit, totalOScore,
-          scenePointsPerUnit, sceneScore, firstSceneOPointsPerUnit, firstSceneOScore, total };
+        const firstAppearanceScore = Number(stats.firstAppearanceScore) || 0;
+        const totalPerformerOScore = Number(stats.totalPerformerOScore) || 0;
+        const markerOScore = Number(stats.markerOScore) || 0;
+        const total = oScore + firstAppearanceScore + totalPerformerOScore + markerOScore + performerRatingPoints + sceneScore;
+
+        return {
+          hasPerformerRating, performerRatingValue, performerRatingWeight, performerRatingPoints,
+          oWeight, oScore, firstAppearanceScore, totalPerformerOScore, markerOScore, scenePointsPerUnit, sceneScore, total
+        };
       };
+
       const inScope = (date, type, value) => {
         if (type === 'all') return true;
         if (type === 'year') return date.getFullYear() === value;
         return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}` === value;
       };
-      // Total historique par performer : toutes périodes, scènes et images.
-      const allTimeOCounts = new Map();
-      validEntries.forEach(entry => {
-        const ids = Array.isArray(entry.performer_ids) ? [...new Set(entry.performer_ids.map(String))] : [];
-        ids.forEach(id => allTimeOCounts.set(id, (allTimeOCounts.get(id) || 0) + 1));
-      });
-      const maxAllTimeOCount = Math.max(0, ...allTimeOCounts.values());
-
-      // Repère le tout premier O enregistré sur chaque scène, toutes périodes
-      // confondues. Les O sur images ne participent pas à ce bonus.
-      const firstSceneEventKeys = new Set();
-      const firstSceneEventById = new Map();
-      validEntries
-        .filter(entry => (!entry.entity_type || entry.entity_type === 'scene') && entry.scene_id != null)
-        .slice()
-        .sort((a, b) => a._date - b._date || String(a.id).localeCompare(String(b.id), 'en'))
-        .forEach(entry => {
-          const sceneId = String(entry.scene_id);
-          if (!firstSceneEventById.has(sceneId)) {
-            firstSceneEventById.set(sceneId, entry);
-            firstSceneEventKeys.add(`${sceneId}:${String(entry.id)}`);
-          }
-        });
 
       function rankPerformers(source, scopeType, scopeValue) {
         const map = new Map();
@@ -3774,13 +4396,57 @@
           const rated = scenes.filter(scene => scene.rating100 != null);
           const stats = {
             oCount: item.events.length,
-            totalOCount: allTimeOCounts.get(item.id) || 0,
+            // Bonus calculé indépendamment pour chaque O de la période :
+            // 15 / racine quatrième du nombre d'O antérieurs ou courant du même performeur
+            // sur la même scène/image à la date de cet O. Les bonus sont ensuite additionnés.
+            firstAppearanceEventCount: item.events.filter(entry => {
+              const counts = entityPerformerCountAtEntry.get(entry);
+              return !!(counts && counts.has(item.id));
+            }).length,
+            firstAppearanceScore: (() => {
+              let totalEventScore = 0;
+              item.events.forEach(entry => {
+                const counts = entityPerformerCountAtEntry.get(entry);
+                if (!counts || !counts.has(item.id)) return;
+                const countAtEvent = counts.get(item.id);
+                totalEventScore += 15 / Math.pow(Math.max(1, countAtEvent), 0.25);
+              });
+              return totalEventScore;
+            })(),
+            // Même barème que le critère précédent, mais le compteur est le total
+            // historique des O du performeur, toutes scènes/images confondues.
+            totalPerformerOEventCount: item.events.filter(entry => {
+              const counts = performerTotalOCountAtEntry.get(entry);
+              return !!(counts && counts.has(item.id));
+            }).length,
+            totalPerformerOScore: (() => {
+              let totalEventScore = 0;
+              item.events.forEach(entry => {
+                const counts = performerTotalOCountAtEntry.get(entry);
+                if (!counts || !counts.has(item.id)) return;
+                const countAtEvent = counts.get(item.id);
+                totalEventScore += 15 / Math.pow(Math.max(1, countAtEvent), 0.25);
+              });
+              return totalEventScore;
+            })(),
+            // Même barème que le premier O sur scène/image, mais uniquement pour les O
+            // associés à un marqueur : compteur chronologique par marqueur et performeur.
+            markerOEventCount: item.events.filter(entry => {
+              const counts = markerPerformerCountAtEntry.get(entry);
+              return !!(counts && counts.has(item.id));
+            }).length,
+            markerOScore: (() => {
+              let totalEventScore = 0;
+              item.events.forEach(entry => {
+                const counts = markerPerformerCountAtEntry.get(entry);
+                if (!counts || !counts.has(item.id)) return;
+                const countAtEvent = counts.get(item.id);
+                totalEventScore += 15 / Math.pow(Math.max(1, countAtEvent), 0.25);
+              });
+              return totalEventScore;
+            })(),
             sceneCount: scenes.length,
             imageCount: item.images.size,
-            firstSceneOCount: item.events.filter(entry =>
-              (!entry.entity_type || entry.entity_type === 'scene') && entry.scene_id != null
-              && firstSceneEventKeys.has(`${String(entry.scene_id)}:${String(entry.id)}`)
-            ).length,
             sceneRatingCount: rated.length,
             avgSceneRating: rated.length ? rated.reduce((sum, scene) => sum + scene.rating100, 0) / rated.length : 0,
             performerRating100: item.rating100 == null ? null : item.rating100,
@@ -3789,10 +4455,8 @@
           };
           return { id:item.id, name:item.name, image_path:item.image_path, count:stats.oCount, stats, events:item.events };
         });
-        const maxSceneCount = performers.reduce((max, person) => Math.max(max, person.stats.sceneCount), 0);
-        const maxFirstSceneOCount = performers.reduce((max, person) => Math.max(max, person.stats.firstSceneOCount), 0);
         return performers.map(person => {
-          const parts = scoreParts(person.stats, maxSceneCount, maxAllTimeOCount, maxFirstSceneOCount);
+          const parts = scoreParts(person.stats);
           return { ...person, score:parts.total, parts };
         }).sort((a,b) => b.score-a.score || b.count-a.count || (b.stats.sceneCount+b.stats.imageCount)-(a.stats.sceneCount+a.stats.imageCount) || (b.stats.performerRating100 ?? 60)-(a.stats.performerRating100 ?? 60) || Number(b.stats.isFavorite)-Number(a.stats.isFavorite) || a.name.localeCompare(b.name, 'fr'));
       }
@@ -4035,11 +4699,101 @@
           selectedParts ? h('table', { className:'io-stats-score-table' },
             h('tbody', null,
               h('tr', null, h('td', null, 'O individuels sur la période'), h('td', null, `${selectedStats.oCount} O · scènes et images`), h('td', null, `+${fmtPoints(selectedParts.oScore)}`)),
-              h('tr', null, h('td', null, 'Première fois sur une scène'), h('td', null, `${selectedStats.firstSceneOCount} scène(s) concernée(s)`), h('td', null, `+${fmtPoints(selectedParts.firstSceneOScore)}`)),
-              h('tr', null, h('td', null, 'O individuels TOTAL (toutes périodes)'), h('td', null, `${selectedStats.totalOCount} O au total · réduit le bonus de première apparition`), h('td', null, '0 pt')),
+              h('tr', { className:'io-stats-score-expandable-row' },
+                h('td', { colSpan:3 },
+                  h('details', { className:'io-stats-score-details' },
+                    h('summary', { className:'io-stats-score-details-summary' },
+                      h('span', { className:'io-stats-score-details-label' }, 'Premier O sur scène ou image'),
+                      h('span', { className:'io-stats-score-details-count' }, `${selectedStats.firstAppearanceEventCount} O évalué(s) · dégressivité par performeur`),
+                      h('strong', { className:'io-stats-score-details-total' }, `+${fmtPoints(selectedParts.firstAppearanceScore)}`)
+                    ),
+                    h('div', { className:'io-stats-score-details-content' },
+                      performerEntries.map(entry => {
+                        const counts = entityPerformerCountAtEntry.get(entry);
+                        if (!counts || !counts.has(String(selectedPerformer.id))) return null;
+                        const countAtEvent = Math.max(1, counts.get(String(selectedPerformer.id)) || 1);
+                        const eventScore = 15 / Math.pow(countAtEvent, 0.25);
+                        const isImage = entry.entity_type === 'image';
+                        const entityId = isImage ? entry.image_id : entry.scene_id;
+                        const entityTitle = isImage
+                          ? (entry.image_title || entry.scene_title || `Image #${entityId}`)
+                          : (entry.scene_title || `Scène #${entityId}`);
+                        return h('div', { key:`first-appearance-${entry.entity_type||'scene'}-${entityId}-${entry.id}`, className:'io-stats-score-event-detail' },
+                          h('span', { className:'io-stats-score-event-main' },
+                            h('strong', null, entityTitle),
+                            h('small', null, `${isImage ? 'Image' : 'Scène'} · ${formatStatsDate(entry._date)}`)
+                          ),
+                          h('span', { className:'io-stats-score-event-formula' }, `${countAtEvent} O · 15 / ∜${countAtEvent}`),
+                          h('strong', { className:'io-stats-score-event-points' }, `+${fmtPoints(eventScore)}`)
+                        );
+                      }).filter(Boolean)
+                    )
+                  )
+                )
+              ),
+              h('tr', { className:'io-stats-score-expandable-row' },
+                h('td', { colSpan:3 },
+                  h('details', { className:'io-stats-score-details' },
+                    h('summary', { className:'io-stats-score-details-summary' },
+                      h('span', { className:'io-stats-score-details-label' }, 'Nombre d’O total du performeur'),
+                      h('span', { className:'io-stats-score-details-count' }, `${selectedStats.totalPerformerOEventCount} O évalué(s) · dégressivité par performeur`),
+                      h('strong', { className:'io-stats-score-details-total' }, `+${fmtPoints(selectedParts.totalPerformerOScore)}`)
+                    ),
+                    h('div', { className:'io-stats-score-details-content' },
+                      performerEntries.map(entry => {
+                        const counts = performerTotalOCountAtEntry.get(entry);
+                        if (!counts || !counts.has(String(selectedPerformer.id))) return null;
+                        const countAtEvent = Math.max(1, counts.get(String(selectedPerformer.id)) || 1);
+                        const eventScore = 15 / Math.pow(countAtEvent, 0.25);
+                        const isImage = entry.entity_type === 'image';
+                        const entityId = isImage ? entry.image_id : entry.scene_id;
+                        const entityTitle = isImage
+                          ? (entry.image_title || entry.scene_title || `Image #${entityId}`)
+                          : (entry.scene_title || `Scène #${entityId}`);
+                        return h('div', { key:`total-performer-o-${entry.entity_type||'scene'}-${entityId}-${entry.id}`, className:'io-stats-score-event-detail' },
+                          h('span', { className:'io-stats-score-event-main' },
+                            h('strong', null, entityTitle),
+                            h('small', null, `${isImage ? 'Image' : 'Scène'} · ${formatStatsDate(entry._date)}`)
+                          ),
+                          h('span', { className:'io-stats-score-event-formula' }, `${countAtEvent} O au total · 15 / ∜${countAtEvent}`),
+                          h('strong', { className:'io-stats-score-event-points' }, `+${fmtPoints(eventScore)}`)
+                        );
+                      }).filter(Boolean)
+                    )
+                  )
+                )
+              ),
+              h('tr', { className:'io-stats-score-expandable-row' },
+                h('td', { colSpan:3 },
+                  h('details', { className:'io-stats-score-details' },
+                    h('summary', { className:'io-stats-score-details-summary' },
+                      h('span', { className:'io-stats-score-details-label' }, 'Nombre d’O par marqueurs'),
+                      h('span', { className:'io-stats-score-details-count' }, `${selectedStats.markerOEventCount} O évalué(s) · dégressivité par performeur et marqueur`),
+                      h('strong', { className:'io-stats-score-details-total' }, `+${fmtPoints(selectedParts.markerOScore)}`)
+                    ),
+                    h('div', { className:'io-stats-score-details-content' },
+                      performerEntries.map(entry => {
+                        const counts = markerPerformerCountAtEntry.get(entry);
+                        if (!counts || !counts.has(String(selectedPerformer.id))) return null;
+                        const countAtEvent = Math.max(1, counts.get(String(selectedPerformer.id)) || 1);
+                        const eventScore = 15 / Math.pow(countAtEvent, 0.25);
+                        const markerTitle = entry.marker_title || `Marqueur #${entry.marker_id}`;
+                        const entityTitle = entry.scene_title || `Scène #${entry.scene_id}`;
+                        return h('div', { key:`marker-o-${entry.scene_id}-${entry.marker_id}-${entry.id}`, className:'io-stats-score-event-detail' },
+                          h('span', { className:'io-stats-score-event-main' },
+                            h('strong', null, markerTitle),
+                            h('small', null, `${entityTitle} · ${formatStatsDate(entry._date)}`)
+                          ),
+                          h('span', { className:'io-stats-score-event-formula' }, `${countAtEvent} O sur ce marqueur · 15 / ∜${countAtEvent}`),
+                          h('strong', { className:'io-stats-score-event-points' }, `+${fmtPoints(eventScore)}`)
+                        );
+                      }).filter(Boolean)
+                    )
+                  )
+                )
+              ),
               h('tr', null, h('td', null, 'Note du performer'), h('td', null, selectedParts.hasPerformerRating ? `${(selectedStats.performerRating100/10).toFixed(1)}/10` : 'Non noté (0 point)'), h('td', null, `+${fmtPoints(selectedParts.performerRatingPoints)}`)),
               h('tr', null, h('td', null, 'Scènes distinctes'), h('td', null, `${selectedStats.sceneCount} scènes · ${selectedStats.imageCount} images`), h('td', null, `+${fmtPoints(selectedParts.sceneScore)}`)),
-              h('tr', null, h('td', null, 'Favori'), h('td', null, selectedStats.isFavorite ? '❤️ Oui' : 'Non'), h('td', null, `+${fmtPoints(selectedParts.favoritePoints)}`)),
               h('tr', { className:'io-stats-score-total' }, h('td', { colSpan:2 }, 'Total'), h('td', null, `${selectedParts.total.toLocaleString('fr-FR', { maximumFractionDigits:2 })} pts`))
             )
           ) : null,
@@ -4289,11 +5043,49 @@
       });
       const pageSizeMode = savedPageSize.mode || '20';
       const customPageSize = savedPageSize.custom || '30';
+      const [showCustomPageSize, setShowCustomPageSize] = React.useState(false);
+      const [customPageSizeDraft, setCustomPageSizeDraft] = React.useState(customPageSize);
+      const customPageOptionRef = React.useRef(null);
+      const historyPageSizeFocus = event => {
+        const select = event.currentTarget;
+        const option = select.querySelector('option[value="custom"]');
+        if (!option) return;
+        customPageOptionRef.current = { option, previousValue: select.value, changed: false };
+        if (select.value === 'custom') select.value = '20';
+        option.remove();
+      };
+      const historyPageSizeBlur = event => {
+        const select = event.currentTarget;
+        const saved = customPageOptionRef.current;
+        if (!saved) return;
+        const chosenValue = select.value;
+        const editOption = select.querySelector('option[value="custom-edit"]');
+        if (editOption) select.insertBefore(saved.option, editOption);
+        else select.appendChild(saved.option);
+        select.value = chosenValue === '' && saved.previousValue === 'custom' ? 'custom' : chosenValue;
+        customPageOptionRef.current = null;
+      };
       const setPageSizeMode = mode => setSavedPageSize(current => ({ ...current, mode }));
       const setCustomPageSize = custom => setSavedPageSize(current => ({ ...current, custom }));
       const pageSize = pageSizeMode === 'custom'
         ? Math.max(1, Math.min(500, parseInt(customPageSize, 10) || 20))
         : parseInt(pageSizeMode, 10) || 20;
+      const handleHistoryPageSizeChange = event => {
+        const value = event.target.value;
+        if (value === 'custom-edit') {
+          setCustomPageSizeDraft(String(customPageSize));
+          setShowCustomPageSize(true);
+          return;
+        }
+        setShowCustomPageSize(false);
+        setPageSizeMode(value);
+      };
+      const confirmHistoryCustomPageSize = () => {
+        const value = Math.max(1, Math.min(500, Math.floor(Number(customPageSizeDraft) || 20)));
+        setCustomPageSize(String(value));
+        setPageSizeMode('custom');
+        setShowCustomPageSize(false);
+      };
 
       React.useEffect(() => {
         try {
@@ -4844,28 +5636,37 @@
             displayEntries.length + (ioIsFrench ? ' carte(s) · page ' : ' card(s) · page ') + safePage + ' / ' + pageCount + ' · ' + filtered.length + (ioIsFrench ? ' O individuel(s) filtré(s)' : ' individual O(s) filtered')),
           !currentLoading && displayEntries.length > 0 ? renderPagination('top') : null,
           h('div', { className: 'io-native-toolbar-controls' },
-            h('div', { className: 'io-native-page-size' },
-              h('label', null, 'Résultats par page'),
-              h('select', { className: 'form-control', value: pageSizeMode, onChange: e => setPageSizeMode(e.target.value) },
-                h('option', { value: '10' }, '10'), h('option', { value: '20' }, '20'),
-                h('option', { value: '50' }, '50'), h('option', { value: 'custom' }, 'Personnalisé')),
-              pageSizeMode === 'custom' ? h('input', { className: 'form-control io-native-custom-size', type: 'number',
-                min: '1', max: '500', value: customPageSize, onChange: e => setCustomPageSize(e.target.value),
-                'aria-label': 'Nombre personnalisé de résultats par page' }) : null),
+            h('div', { className: 'io-native-page-size io-history-page-size-custom' },
+              h('div', { className: 'io-history-page-size-control' },
+                h('select', { className: 'form-control', value: pageSizeMode, onChange: handleHistoryPageSizeChange,
+                  onFocus: historyPageSizeFocus, onBlur: historyPageSizeBlur,
+                  'aria-label': 'Résultats par page' },
+                  h('option', { value: '10' }, '10'), h('option', { value: '20' }, '20'),
+                  h('option', { value: '50' }, '50'), h('option', { value: 'custom' }, String(customPageSize)),
+                  h('option', { value: 'custom-edit' }, 'Personnalisé…')),
+                showCustomPageSize ? h('div', { className: 'io-history-custom-size-popover', role: 'dialog',
+                  'aria-label': 'Nombre personnalisé de résultats par page' },
+                  h('input', { className: 'form-control', type: 'number', min: '1', max: '500', step: '1',
+                    value: customPageSizeDraft, onChange: e => setCustomPageSizeDraft(e.target.value),
+                    onKeyDown: e => { if (e.key === 'Enter') confirmHistoryCustomPageSize(); if (e.key === 'Escape') setShowCustomPageSize(false); },
+                    'aria-label': 'Nombre personnalisé de résultats par page' }),
+                  h('button', { type: 'button', className: 'btn btn-primary', onClick: confirmHistoryCustomPageSize,
+                    'aria-label': 'Valider' }, '✓')) : null)),
             h('div', { className: 'io-native-card-size-control' },
-              h('label', { htmlFor: 'io-native-card-width' }, 'Taille des marqueurs'),
               h('input', {
                 id: 'io-native-card-width', type: 'range', min: '280', max: '560', step: '10',
                 value: markerCardWidth,
                 onChange: e => setMarkerCardWidth(parseInt(e.target.value, 10) || 320),
                 'aria-label': 'Largeur des cartes de marqueurs'
-              }),
-              h('span', null, markerCardWidth + ' px')))),
+              })))),
         currentError ? h('div', { className: 'alert alert-danger' }, 'Erreur de chargement : ' + currentError) : null,
         !currentLoading && !currentError && !filtered.length ? h('div', { className: 'text-muted py-4' }, 'Aucun O individuel ne correspond à ces filtres.') : null,
         h('div', {
           className: 'io-native-results',
-          style: { gridTemplateColumns: 'repeat(auto-fill, minmax(' + Math.max(280, markerCardWidth) + 'px, 1fr))' }
+          style: {
+            '--io-native-history-card-width': Math.max(280, markerCardWidth) + 'px',
+            justifyContent: 'center'
+          }
         }, rows),
         !currentLoading && displayEntries.length > 0 ? renderPagination('bottom') : null));
     }
